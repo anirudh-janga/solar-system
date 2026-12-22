@@ -204,9 +204,10 @@ export function moonGeocentricJ2000Km(tdbSeconds: number): [number, number, numb
   const Mp = (134.9633964 + 477198.8675055 * T) * DEG; // Moon's mean anomaly
   const F = (93.272095 + 483202.0175233 * T) * DEG; // Moon's argument of latitude
 
-  // Ecliptic longitude (radians)
+  // Ecliptic longitude (radians), precessed from equinox of date back to J2000.
   const lon =
-    Lp +
+    Lp -
+    1.396971 * T * DEG +
     (6.288774 * Math.sin(Mp) +
       1.274027 * Math.sin(2 * D - Mp) +
       0.658314 * Math.sin(2 * D) +
@@ -354,11 +355,12 @@ export function computeMarsEpoch(utcMs: number, id = 'now'): MarsEpoch {
   const earthFromMars = normWithLen(sub3(earthHelio, marsHelio));
   const rot = marsRotationAnalytical(tdb);
 
-  // Solar longitude Ls: angle of Sun along Mars's orbit from northern vernal equinox
+  // Solar longitude Ls: angle of Sun along Mars's orbital plane from northern vernal equinox.
+  const marsNext = planetHeliocentricJ2000Km('mars', tdb + 3600);
+  const marsOrbNormal = normWithLen(cross3(marsHelio, marsNext)).dir;
   const marsPoleJ2000 = rot[2];
-  const eclNorthJ2000: Vec3 = [0, -SIN_EPS, COS_EPS];
-  const vernal = normWithLen(cross3(eclNorthJ2000, marsPoleJ2000)).dir;
-  const vernal90 = normWithLen(cross3(eclNorthJ2000, vernal)).dir;
+  const vernal = normWithLen(cross3(marsPoleJ2000, marsOrbNormal)).dir;
+  const vernal90 = normWithLen(cross3(marsOrbNormal, vernal)).dir;
   const sunLonRad = Math.atan2(dot3(sunFromMars.dir, vernal90), dot3(sunFromMars.dir, vernal));
   const lsDeg = (((sunLonRad / DEG) % 360) + 360) % 360;
 
@@ -493,7 +495,7 @@ export function computeMercuryNeighbours(tdbSeconds: number): readonly MercurySk
 
   return [
     build('Venus', venus, -4.384, 0.0009, 0.000239),
-    build('Earth', earth, -3.99, 0.0106, 0.000205),
+    build('Earth', earth, -3.99, -0.00106, 0.0002054),
     build('Moon', moon, 0.28, 0.026, 0.00004),
   ];
 }

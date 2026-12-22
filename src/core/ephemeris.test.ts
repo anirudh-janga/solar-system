@@ -48,8 +48,9 @@ describe('analytical ephemeris', () => {
     const e = computeMarsEpoch(Date.parse(FIXED_EPOCH_UTC['full-2026-01']), 'full-2026-01');
     expect(e.sunDistanceKm).toBeGreaterThan(205_000_000);
     expect(e.sunDistanceKm).toBeLessThan(250_000_000);
-    expect(e.solarLongitudeLsDeg).toBeGreaterThanOrEqual(0);
-    expect(e.solarLongitudeLsDeg).toBeLessThan(360);
+    // SPICE full-2026-01 has Ls = 200.24°
+    expect(e.solarLongitudeLsDeg).toBeGreaterThan(199);
+    expect(e.solarLongitudeLsDeg).toBeLessThan(201.5);
     assertOrthonormal(e.j2000ToBodyFixed);
 
     // Works well outside 2026-2030 (e.g. 2045)
