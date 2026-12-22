@@ -220,10 +220,10 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
       (p) =>
         craterField3D(p, 11.5)
           .mul(0.52)
-          .add(craterField3D(p.add(vec3(-3.3, 5.1, -1.9)), 30.0).mul(0.28))
-          .add(ridgedFbm3D(p.mul(18.0), 2).mul(0.2)),
-      0.0022,
-      0.34,
+          .add(craterField3D(p.add(vec3(-3.3, 5.1, -1.9)), 28.0).mul(0.28))
+          .add(ridgedFbm3D(p.mul(16.0), 2).mul(0.2)),
+      0.003,
+      0.011,
     );
     const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal)).toVar('mercNormal');
 

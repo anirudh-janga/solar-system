@@ -620,7 +620,7 @@ From here every world is built the same way: one round of the eight stories in *
 
 ### Where the Moon stands (2026-09-27)
 
-The Moon is live at <https://asrijanga.github.io/solar-system/moon/>:
+The Moon is live at <https://anirudh-janga.github.io/solar-system/moon/>:
 - measured terrain streamed to 670 m everywhere, with finer boxes, and everything measured in local mode;
 - gap-free albedo from three instruments;
 - orbit mode starting over Albategnius, gliding in from wherever the camera was;
@@ -692,7 +692,7 @@ Each round's W1 inventory comes first and is shown to the owner before any code.
 
 **SS-22** shares only the camera with the rest. It is loaded through a dynamic `import()`, so nobody visiting the Moon downloads it, and it is scheduled as its own project rather than one more world in the queue.
 
-**Storage:** GitHub Pages allows about 1 GB per site, and the Moon uses 671 MB of it. Until SS-27, each heavy world had a data repository with its own Pages site, loaded cross-site: Mars (`asrijanga/solar-system-mars-data`, 494 MB) and Mercury (`asrijanga/solar-system-mercury-data`, 489 MB). SS-27 replaces this with one repository and one served tree on the owner's NAS, within a disk budget the owner sets.
+**Storage:** GitHub Pages allows about 1 GB per site, and the Moon uses 671 MB of it. Until SS-27, each heavy world had a data repository with its own Pages site, loaded cross-site: Mars (`anirudh-janga/solar-system-mars-data`, 494 MB) and Mercury (`anirudh-janga/solar-system-mercury-data`, 489 MB). SS-27 replaces this with one repository and one served tree on the owner's NAS, within a disk budget the owner sets.
 
 ## What has to be right, and how we know
 

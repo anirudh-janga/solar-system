@@ -224,16 +224,16 @@ export function createProceduralMars(options: ProceduralMarsOptions): {
     // Southern highlands vs smoother northern lowlands
     const highlands = float(1).sub(smoothstep(-0.08, 0.32, d.z.add(macroFbm.sub(0.5).mul(0.24))));
 
-    // Lightweight tangent-plane micro-relief (craters + wind-carved escarpments)
+    // Lightweight tangent-plane micro-relief (soft dust-mantled craters + wind-carved escarpments)
     const perturbedBodyNormal = perturbBodyNormalTSL(
       d,
       baseNormal,
       (p) =>
-        craterField3D(p, 11.0)
-          .mul(mix(float(0.25), float(0.65), highlands))
-          .add(ridgedFbm3D(p.mul(16.0), 2).mul(0.25)),
-      0.0024,
-      0.26,
+        craterField3D(p, 9.5)
+          .mul(mix(float(0.18), float(0.52), highlands))
+          .add(ridgedFbm3D(p.mul(14.0), 2).mul(0.32)),
+      0.0035,
+      0.007,
     );
     const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal)).toVar('marsNormal');
 
