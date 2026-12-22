@@ -1,6 +1,6 @@
 # PROC-5 · Procedural Mars, Dusty Atmosphere, Phobos & Deimos
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Recreate Mars, its thin dusty atmosphere, and its moons Phobos and Deimos completely procedurally — adding real 3D relief for Mars's iconic geological provinces and atmospheric depth while preserving realistic photometry and orbital mechanics.
