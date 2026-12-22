@@ -157,6 +157,7 @@ function tslSmoothPlainsMask(d: Vec3Node, warp: FloatNode): FloatNode {
 }
 
 function tslMercuryRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
+  const fineDust = smoothstep(0.32, 0.72, fbm3D(d.mul(15.0), 3));
   let rays: FloatNode = float(0);
   for (const c of RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
@@ -169,10 +170,7 @@ function tslMercuryRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node):
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
     const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
     const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(9.0)), 3);
-    const fineDust = fbm3D(d.mul(15.0).add(centre.mul(4.0)), 3);
-    const pattern = smoothstep(0.47, 0.75, broadPlume)
-      .mul(smoothstep(0.32, 0.72, fineDust))
-      .mul(radial);
+    const pattern = smoothstep(0.47, 0.75, broadPlume).mul(fineDust).mul(radial);
     const halo = smoothstep(
       Math.cos(c.rad * 2.1),
       Math.cos(c.rad * 0.78),

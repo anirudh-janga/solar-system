@@ -175,6 +175,7 @@ function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): F
 
 /** TSL realistic dusty feathered ejecta plumes (organic wispy streaks, never geometric spokes). */
 function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
+  const fineDust = smoothstep(0.32, 0.72, fbm3D(d.mul(14.0), 3));
   let rays: FloatNode = float(0);
   for (const c of RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
@@ -188,10 +189,7 @@ function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): 
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
     const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
     const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(7.0)), 3);
-    const fineDust = fbm3D(d.mul(14.0).add(centre.mul(5.0)), 3);
-    const plume = smoothstep(0.48, 0.76, broadPlume)
-      .mul(smoothstep(0.32, 0.72, fineDust))
-      .mul(radial);
+    const plume = smoothstep(0.48, 0.76, broadPlume).mul(fineDust).mul(radial);
     const blanket = smoothstep(
       Math.cos(c.rad * 2.1),
       Math.cos(c.rad * 0.75),

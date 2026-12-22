@@ -34,6 +34,10 @@ const hash31Fn = Fn(([pIn]: [Vec3Node]) => {
   const d = dot(p, vec3(p.y, p.z, p.x).add(33.33));
   const q = p.add(d);
   return fract(q.x.add(q.y).mul(q.z));
+}).setLayout({
+  name: 'hash31',
+  type: 'float',
+  inputs: [{ name: 'pIn', type: 'vec3' }],
 });
 
 export function hash31(pIn: Vec3Node): FloatNode {
@@ -46,6 +50,10 @@ const hash33Fn = Fn(([pIn]: [Vec3Node]) => {
   const d = dot(p, vec3(p.y, p.x, p.z).add(33.33));
   const q = p.add(d);
   return fract(vec3(q.x.add(q.y), q.x.add(q.z), q.y.add(q.z)).mul(vec3(q.z, q.y, q.x)));
+}).setLayout({
+  name: 'hash33',
+  type: 'vec3',
+  inputs: [{ name: 'pIn', type: 'vec3' }],
 });
 
 export function hash33(pIn: Vec3Node): Vec3Node {
@@ -78,6 +86,10 @@ const valueNoise3DFn = Fn(([p]: [Vec3Node]) => {
   const nxy0 = mix(nx00, nx10, u.y);
   const nxy1 = mix(nx01, nx11, u.y);
   return mix(nxy0, nxy1, u.z);
+}).setLayout({
+  name: 'valueNoise3D',
+  type: 'float',
+  inputs: [{ name: 'p', type: 'vec3' }],
 });
 
 export function valueNoise3D(p: Vec3Node): FloatNode {
@@ -98,6 +110,10 @@ function makeFbmFn(octaves: number) {
       amp *= 0.5;
     }
     return sum.div(norm);
+  }).setLayout({
+    name: `fbm3D_${octaves}`,
+    type: 'float',
+    inputs: [{ name: 'pIn', type: 'vec3' }],
   });
 }
 
@@ -127,6 +143,10 @@ function makeRidgedFbmFn(octaves: number) {
       amp *= 0.5;
     }
     return sum.div(norm);
+  }).setLayout({
+    name: `ridgedFbm3D_${octaves}`,
+    type: 'float',
+    inputs: [{ name: 'pIn', type: 'vec3' }],
   });
 }
 
@@ -174,6 +194,10 @@ const craterField3DFn = Fn(([p]: [Vec3Node]) => {
     .mul(float(3).sub(rimBand.mul(2)))
     .mul(0.18);
   return bowl.add(rim);
+}).setLayout({
+  name: 'craterField3D',
+  type: 'float',
+  inputs: [{ name: 'p', type: 'vec3' }],
 });
 
 export function craterField3D(pIn: Vec3Node, scale: number): FloatNode {
