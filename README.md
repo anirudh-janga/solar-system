@@ -1,8 +1,14 @@
-# Solar System Sim — Plan & Iteration Loop
+# Solar System Sim — Procedural WebGPU Worlds
 
-2026-09-24 · @Someone · rewritten for three.js on WebGPU, built by Claude · updated 2026-09-27 from how the Moon was built
+> **2026-12-22 Procedural Pivot:** This repository has moved from static scientific textures and external multi-GB terrain tile servers to **100% GPU-procedural WebGPU worlds** grounded in planetary science (see [`docs/procedural-plan.md`](docs/procedural-plan.md) and [`docs/stories/PROC-1.md`](docs/stories/PROC-1.md)–[`PROC-7.md`](docs/stories/PROC-7.md)). Static world assets (`public/data/`), `3d-tiles-renderer`, and offline pipelines have been removed, and the external data repos (`solar-system-mars-data`, `solar-system-mercury-data`) are archived.
+>
+> Live site: <https://anirudh-janga.github.io/solar-system/> (deployed automatically from `main` via GitHub Pages).
 
-The app is deployed at <https://asrijanga.github.io/solar-system/> from `main` on every push. Story specs and their outcomes live in [`docs/stories/`](docs/stories/).
+---
+
+## Historical Plan & Iteration Loop (Static-Asset Era)
+
+2026-09-24 · @Someone · rewritten for three.js on WebGPU · updated 2026-09-27 from how the Moon was built
 
 ## The pivot
 

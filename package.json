@@ -3,10 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Every known world in the solar system, rendered from real data on WebGPU",
+  "description": "Procedural solar system worlds rendered on WebGPU with Three.js TSL",
   "license": "MIT",
   "engines": {
-    "node": ">=22.18.0 <23"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "dev": "vite",
@@ -22,39 +22,9 @@
     "capture": "node tools/capture/run.ts",
     "capture:diff": "node tools/capture/diff.ts",
     "capture:accept": "node tools/capture/accept.ts",
-    "alloc": "node tools/perf/alloc.ts",
-    "pipeline:stars": "uv run --project pipeline python pipeline/stars.py",
-    "pipeline:test": "cd pipeline && uv run python -m unittest -v",
-    "pipeline:ephemeris": "uv run --project pipeline python pipeline/ephemeris.py",
-    "pipeline:ephemeris:mars": "uv run --project pipeline python pipeline/ephemeris_mars.py",
-    "pipeline:ephemeris:mercury": "uv run --project pipeline python pipeline/ephemeris_mercury.py",
-    "pipeline:timeline": "uv run --project pipeline python pipeline/timeline.py",
-    "pipeline:timeline:mars": "uv run --project pipeline python pipeline/timeline_mars.py",
-    "pipeline:neighbours:mercury": "uv run --project pipeline python pipeline/neighbours_mercury.py",
-    "pipeline:timeline:mercury": "uv run --project pipeline python pipeline/timeline_mercury.py",
-    "pipeline:moons:mars": "uv run --project pipeline python pipeline/moons_mars.py",
-    "pipeline:calibrate": "uv run --project pipeline python pipeline/calibrate.py",
-    "pipeline:terrain": "uv run --project pipeline python pipeline/terrain.py",
-    "pipeline:tiles": "node tools/terrain/build.ts",
-    "pipeline:landmarks": "node tools/data/landmarks.ts",
-    "pipeline:landmarks:mars": "node tools/data/landmarks.ts mars",
-    "pipeline:landmarks:mercury": "node tools/data/landmarks.ts mercury",
-    "pipeline:earth": "uv run --project pipeline python pipeline/earth.py",
-    "pipeline:moon": "uv run --project pipeline python pipeline/moon.py",
-    "pipeline:mars": "uv run --project pipeline python pipeline/mars.py",
-    "pipeline:mercury:tiles": "node tools/terrain/mercury.ts",
-    "pipeline:mercury:colour-check": "uv run --project pipeline python pipeline/mercury_colour_check.py",
-    "pipeline:mercury": "uv run --project pipeline python pipeline/mercury.py",
-    "pipeline:mars:terrain": "uv run --project pipeline python pipeline/mars_terrain.py",
-    "pipeline:mars:tiles": "node tools/terrain/mars.ts",
-    "pipeline:mercury:photometry": "node tools/data/mercuryPhotometry.ts",
-    "pipeline:mars:photometry": "node tools/data/marsPhotometry.ts",
-    "local": "vite build && node tools/local/server.ts",
-    "pipeline:roughness": "node tools/data/roughness.ts",
-    "pipeline:hapke": "node tools/data/hapke.ts"
+    "alloc": "node tools/perf/alloc.ts"
   },
   "dependencies": {
-    "3d-tiles-renderer": "0.5.3",
     "three": "0.184.0"
   },
   "devDependencies": {

@@ -4,8 +4,6 @@
 // no scene axes and no three.js. A ray through each pixel centre meets the true sphere, and
 // the hit gives that pixel's longitude, latitude, μ0, μ and phase angle. The shading formula is
 // the one the app's TSL must mirror: core/hapke.ts, which is unit-tested on its own.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { PNG } from 'pngjs';
 import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints.ts';
 import { hapke, type HapkeParameters } from '../../src/core/hapke.ts';
@@ -253,13 +251,17 @@ const SEAM_CONTROL_OFFSETS = [-10, -6, 6, 10] as const;
 
 const channel = (png: PNG, i: number, c: number): number => png.data[i * 4 + c] ?? 0;
 
-/** The uniform Moon's scattering: the median tile (public/data/moon/hapke.json). */
-const HAPKE_MANIFEST = JSON.parse(
-  readFileSync(
-    join(import.meta.dirname, '..', '..', 'public', 'data', 'moon', 'hapke.json'),
-    'utf8',
-  ),
-) as { readonly median: HapkeParameters; readonly medianAtStandard: number };
+/** The uniform Moon's scattering: harvested Sato et al. (2014) median tile parameters. */
+const HAPKE_MANIFEST: { readonly median: HapkeParameters; readonly medianAtStandard: number } = {
+  median: {
+    w: 0.33778,
+    b: 0.233157,
+    c: 0.369601,
+    bs0: 1.715581,
+    hs: 0.059936,
+  },
+  medianAtStandard: 0.038891,
+};
 
 /**
  * The 8-bit value core/hapke.ts predicts for a uniform Moon: `albedo` is its I/F at
