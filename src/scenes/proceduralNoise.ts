@@ -13,10 +13,10 @@ import {
   Fn,
   fract,
   length,
-  min,
   mix,
   normalize,
   pow,
+  smoothstep,
   step,
   vec3,
 } from 'three/tsl';
@@ -163,37 +163,48 @@ export function ridgedFbm3D(pIn: Vec3Node, octaves = 4): FloatNode {
 }
 
 /**
- * Mobile-optimized 8-cell (2×2×2) 3D Voronoi crater field compiled as a single WGSL function.
- * C1-smooth bowl & rim with zero step discontinuity and zero duplicated private variables.
+ * Natural, overlapping 8-cell (2×2×2) 3D geological crater field compiled as a single WGSL function.
+ * Each cell independently randomises occupancy (~62%), power-law radius (4.4× range), and crater
+ * age/degradation (fresh deep bowl & crisp rim vs ancient worn depression), and accumulates
+ * overlapping bowls rather than clipping at Voronoi bisectors — eliminating robotic polka-dot grids.
  */
 const craterField3DFn = Fn(([p]: [Vec3Node]) => {
   const base = floor(p.sub(0.5));
-  let minDist: FloatNode = float(2.0);
+  let total: FloatNode = float(0);
 
   for (let dz = 0; dz <= 1; dz++) {
     for (let dy = 0; dy <= 1; dy++) {
       for (let dx = 0; dx <= 1; dx++) {
         const cell = base.add(vec3(dx, dy, dz));
         const jitter = hash33Fn(cell);
-        const centre = cell.add(jitter.mul(0.7).add(0.15));
-        minDist = min(minDist, length(p.sub(centre)));
+        const props = hash33Fn(cell.add(vec3(17.1, 31.7, 11.3)));
+        // Sparse occupancy breaks regular lattice spacing
+        const presence = smoothstep(0.32, 0.42, props.x);
+        // Power-law radius variation: many small craters, fewer medium/large craters
+        const radius = mix(float(0.1), float(0.44), props.y.mul(props.y));
+        // Random age/degradation: 0 = fresh sharp crater, 1 = ancient eroded depression
+        const age = props.z;
+        const centre = cell.add(jitter.mul(0.64).add(0.18));
+        const r = clamp(length(p.sub(centre)).div(radius), 0, 1.5);
+
+        // Parabolic lunar crater bowl + smooth outward ejecta rim apron
+        const t = clamp(r, 0, 1);
+        const bowl = t
+          .mul(t)
+          .sub(1)
+          .mul(mix(float(0.38), float(0.1), age));
+        const rimBand = clamp(float(1).sub(abs(r.sub(1.0)).div(0.42)), 0, 1);
+        const rim = rimBand
+          .mul(rimBand)
+          .mul(float(3).sub(rimBand.mul(2)))
+          .mul(mix(float(0.12), float(0.015), age));
+        const scaleWeight = radius.div(0.28);
+        total = total.add(bowl.add(rim).mul(presence).mul(scaleWeight));
       }
     }
   }
 
-  const r = clamp(minDist.div(0.36), 0, 1.5);
-  const t = clamp(r, 0, 1);
-  const bowl = t
-    .mul(t)
-    .mul(float(3).sub(t.mul(2)))
-    .sub(1)
-    .mul(0.55);
-  const rimBand = clamp(float(1).sub(abs(r.sub(1.0)).div(0.45)), 0, 1);
-  const rim = rimBand
-    .mul(rimBand)
-    .mul(float(3).sub(rimBand.mul(2)))
-    .mul(0.18);
-  return bowl.add(rim);
+  return clamp(total, -0.75, 0.45);
 }).setLayout({
   name: 'craterField3D',
   type: 'float',

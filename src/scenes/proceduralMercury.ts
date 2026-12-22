@@ -218,27 +218,42 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
     const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
     const plains = tslSmoothPlainsMask(d, macroFbm.sub(0.5).add(midFbm.sub(0.5).mul(0.45)));
 
-    // Heavy multi-scale Voronoi cratering + tectonic lobate scarps
-    const bigCraters = craterField3D(d.add(vec3(2.1, -1.4, 3.3)), 5.8);
-    const medCraters = craterField3D(d, 11.5);
-    const smallCraters = craterField3D(d.add(vec3(-3.3, 5.1, -1.9)), 28.0);
-    const craterWeight = mix(float(1.0), float(0.4), plains);
+    // Heavy multi-scale overlapping geological cratering + tectonic lobate scarps
+    const dWarp = d.add(warpVec.mul(0.016));
+    const dRot1 = vec3(
+      dWarp.x.mul(0.8).sub(dWarp.y.mul(0.6)),
+      dWarp.x.mul(0.6).add(dWarp.y.mul(0.8)),
+      dWarp.z,
+    );
+    const dRot2 = vec3(
+      dWarp.x,
+      dWarp.y.mul(0.76).sub(dWarp.z.mul(0.65)),
+      dWarp.y.mul(0.65).add(dWarp.z.mul(0.76)),
+    );
+    const bigCraters = craterField3D(dWarp.add(vec3(2.1, -1.4, 3.3)), 5.0);
+    const medCraters = craterField3D(dRot1.add(vec3(-1.3, 2.7, -2.1)), 11.2);
+    const smallCraters = craterField3D(dRot2.add(vec3(-3.3, 5.1, -1.9)), 24.5);
+    const craterWeight = mix(float(1.0), float(0.35), plains);
     const craterRelief = bigCraters
-      .mul(0.4)
-      .add(medCraters.mul(0.38))
+      .mul(0.42)
+      .add(medCraters.mul(0.36))
       .add(smallCraters.mul(0.22))
       .mul(craterWeight);
 
     const perturbedBodyNormal = perturbBodyNormalTSL(
       d,
       baseNormal,
-      (p) =>
-        craterField3D(p, 11.5)
-          .mul(0.52)
-          .add(craterField3D(p.add(vec3(-3.3, 5.1, -1.9)), 28.0).mul(0.28))
-          .add(ridgedFbm3D(p.mul(16.0), 2).mul(0.2)),
-      0.003,
-      0.012,
+      (p) => {
+        const pw = p.add(warpVec.mul(0.014));
+        const pr = vec3(pw.x.mul(0.8).sub(pw.y.mul(0.6)), pw.x.mul(0.6).add(pw.y.mul(0.8)), pw.z);
+        return craterField3D(pw.add(vec3(2.1, -1.4, 3.3)), 5.4)
+          .mul(0.28)
+          .add(craterField3D(pr.add(vec3(-1.3, 2.7, -2.1)), 11.5).mul(0.28))
+          .add(ridgedFbm3D(p.mul(14.0), 2).mul(0.26))
+          .add(fbm3D(p.mul(24.0), 2).mul(0.18));
+      },
+      0.0032,
+      0.0068,
     );
     const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal));
 
@@ -253,7 +268,7 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
       .add(fineNoise.sub(0.5).mul(0.01))
       .mul(mix(float(1.0), float(1.16), plains))
       .mul(mix(float(1.0), float(0.66), lrmPatch))
-      .mul(float(1.0).add(craterRelief.mul(0.34)))
+      .mul(float(1.0).add(max(craterRelief, 0).mul(0.5)).add(craterRelief.mul(0.14)))
       .add(rays.mul(0.048));
     const albedo = clamp(baseAlbedo, 0.032, 0.17);
 
