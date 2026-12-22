@@ -3,7 +3,6 @@ import {
   FloatType,
   PerspectiveCamera,
   Quaternion,
-  Raycaster,
   REVISION,
   RenderPipeline,
   Scene,
@@ -12,7 +11,6 @@ import {
 } from 'three/webgpu';
 import { pass } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { TilesRenderer } from '3d-tiles-renderer';
 import type { CaptureReport } from './capture/protocol';
 import { findViewpoint, type Viewpoint } from './capture/viewpoints';
 import { maxTiltDeg } from './core/moon';
@@ -28,7 +26,6 @@ import {
 import { OrbitFlight } from './scenes/orbitFlight';
 import { physicalStarExposure, pixelSolidAngle } from './core/photometry';
 import { decideSupport, refusalMessages, type Refusal } from './core/support';
-import { minAltitudeKm, vertexSpacingKm, type TileRange } from './core/terrain';
 import { METRE } from './core/units';
 import { describe, installErrorReporting, showFatal, watchDevice } from './debug/errors';
 import { DebugOverlay } from './debug/overlay';
@@ -57,17 +54,9 @@ export const SPACE_COLOUR = '#000000';
 /** Sharper than 2x costs fill rate for detail nobody can see. */
 const MAX_PIXEL_RATIO = 2;
 
-/** Orbit limits, in the world's radii from its centre. The smooth sphere stops at 1.5 radii. */
-const MIN_DISTANCE_RADII = 1.5;
+/** Orbit limits, in the world's radii from its centre. */
+const MIN_DISTANCE_RADII = 1.12;
 const MAX_DISTANCE_RADII = 60;
-/**
- * Over terrain the camera never comes lower than this above the ground beneath it, km, and
- * where the data is coarser it stops higher (core/terrain.ts, minAltitudeKm). The real
- * camera, with collision against the terrain, is SS-11.
- */
-const MIN_ALTITUDE_KM = 0.05;
-/** How long a capture waits for the terrain it needs to finish loading. */
-const TERRAIN_LOAD_TIMEOUT_MS = 150_000;
 /** On load the disc spans this fraction of the screen's shorter side. */
 const FIT_FRACTION = 0.8;
 
@@ -255,8 +244,7 @@ async function start(): Promise<void> {
     captureId,
     params,
   });
-  const { scene, camera, starExposure, terrain } = stage;
-  terrain?.setCamera(camera);
+  const { scene, camera, starExposure } = stage;
   /** 1 at physical exposure, STAR_BOOST with the labelled boost on. */
   const starBoost = new Float64Array([viewpoint.body?.stars === 'boosted' ? STAR_BOOST : 1]);
 
@@ -275,8 +263,6 @@ async function start(): Promise<void> {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    // Terrain refines against drawing-buffer pixels, the ones the screen shows.
-    terrain?.setResolution(camera, canvas.width, canvas.height);
     stage.labels?.setViewport(height, camera.fov);
     if (starExposure !== null) {
       starExposure.value =
@@ -307,10 +293,6 @@ async function start(): Promise<void> {
         );
       }
     }
-    if (terrain !== null && !(await terrainLoaded(terrain, camera))) {
-      report({ status: 'refused', reason: 'terrain did not finish loading' });
-      return;
-    }
     pipeline.render();
     await device.queue.onSubmittedWorkDone();
     await new Promise(requestAnimationFrame);
@@ -325,7 +307,7 @@ async function start(): Promise<void> {
       canvas: { width: canvas.width, height: canvas.height },
       devicePixelRatio: window.devicePixelRatio,
       albedoDecodedMean: stage.albedoDecodedMean,
-      terrainTiles: terrain === null ? null : terrain.visibleTiles.size,
+      terrainTiles: null,
     });
     return;
   }
@@ -341,21 +323,14 @@ async function start(): Promise<void> {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, aspect);
     const distance = stage.radiusKm / Math.sin(Math.atan(FIT_FRACTION * tanHalf));
     if (!params.has('at')) camera.position.setLength(distance);
-    controls.minDistance = MIN_DISTANCE_RADII * stage.radiusKm;
+    controls.minDistance = Math.max(
+      MIN_DISTANCE_RADII * stage.radiusKm,
+      stage.radiusKm + stage.highestPointKm + 25,
+    );
     controls.maxDistance = MAX_DISTANCE_RADII * stage.radiusKm;
     // Orbiting stays centred on the world: panning would move the target off its centre.
     controls.enablePan = false;
-    const groundKm = new Float64Array([stage.radiusKm]);
-    if (terrain !== null && stage.terrainAvailable !== null) {
-      followGround(
-        controls,
-        terrain,
-        stage.terrainAvailable,
-        stage.radiusKm,
-        stage.highestPointKm,
-        groundKm,
-      );
-    }
+    const groundKm = new Float64Array([stage.radiusKm + stage.highestPointKm]);
     tilt = createTilt(controls, canvas, viewpoint.body?.tiltDeg ?? 0, groundKm);
   }
   controls.enableDamping = true;
@@ -518,10 +493,6 @@ async function start(): Promise<void> {
     } else {
       flight.frame(time);
     }
-    if (terrain !== null) {
-      camera.updateMatrixWorld();
-      terrain.update();
-    }
     if (overlay === null) {
       pipeline.render();
     } else {
@@ -535,70 +506,6 @@ async function start(): Promise<void> {
   };
   await renderer.setAnimationLoop(frame);
   document.documentElement.dataset['ready'] = 'true';
-}
-
-/**
- * Capture mode: refine the terrain for this camera until nothing more is queued, downloading
- * or parsing for several frames in a row. False if that takes longer than the timeout.
- */
-async function terrainLoaded(terrain: TilesRenderer, camera: PerspectiveCamera): Promise<boolean> {
-  const deadline = performance.now() + TERRAIN_LOAD_TIMEOUT_MS;
-  camera.updateMatrixWorld();
-  let settled = 0;
-  while (settled < 5) {
-    if (performance.now() > deadline) return false;
-    terrain.update();
-    await new Promise(requestAnimationFrame);
-    settled = terrain.loadProgress === 1 && terrain.visibleTiles.size > 0 ? settled + 1 : 0;
-  }
-  return true;
-}
-
-/**
- * Over terrain, orbit limits and speeds follow the ground under the camera. At the start and
- * end of each gesture, never per frame: the minimum distance becomes the ground beneath plus
- * the lowest altitude the data there supports, zooming moves a fixed fraction of the altitude
- * rather than of the distance to the centre, and a drag moves the ground about as far as the
- * finger.
- */
-function followGround(
-  controls: OrbitControls,
-  terrain: TilesRenderer,
-  available: readonly (readonly TileRange[])[],
-  radiusKm: number,
-  highestPointKm: number,
-  groundKm: Float64Array,
-): void {
-  const camera = controls.object as PerspectiveCamera;
-  const raycaster = new Raycaster();
-  (raycaster as Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
-  const down = new Vector3();
-  const body = new Vector3();
-  // Scene to body-fixed metres: the terrain group's placement, inverted.
-  const sceneToBody = terrain.group.matrixWorld.clone().invert();
-  const follow = (): void => {
-    const distance = camera.position.length();
-    down.copy(camera.position).negate().normalize();
-    raycaster.set(camera.position, down);
-    const hit = raycaster.intersectObject(terrain.group, true)[0];
-    const ground = hit === undefined ? radiusKm + highestPointKm : distance - hit.distance;
-    groundKm[0] = ground;
-    body.copy(camera.position).applyMatrix4(sceneToBody);
-    const lonDeg = (Math.atan2(body.y, body.x) * 180) / Math.PI;
-    const latDeg = (Math.asin(body.z / body.length()) * 180) / Math.PI;
-    const lowest = Math.max(
-      MIN_ALTITUDE_KM,
-      minAltitudeKm(available, lonDeg, latDeg, radiusKm, camera.fov),
-    );
-    controls.minDistance = ground + lowest;
-    const altitude = Math.max(distance - ground, lowest);
-    const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
-    controls.zoomSpeed = Math.min(1, altitude / distance);
-    controls.rotateSpeed = Math.min(1, (tanHalf * altitude) / (Math.PI * radiusKm));
-  };
-  controls.addEventListener('start', follow);
-  controls.addEventListener('end', follow);
-  follow();
 }
 
 /** Dragging the full height of the screen tilts the view this far, degrees. */
@@ -688,19 +595,7 @@ function sharpOrbitHeightKm(
   const inputs = stage.orbitInputs;
   const radiusKm = stage.radiusKm;
   if (inputs === null || radiusKm === null) return null;
-  let finest = 0;
-  (stage.terrainAvailable ?? []).forEach((ranges, level) => {
-    const whole = ranges.some(
-      (r) =>
-        r.startX === 0 &&
-        r.startY === 0 &&
-        r.endX === 2 ** (level + 1) - 1 &&
-        r.endY === 2 ** level - 1,
-    );
-    if (whole) finest = level;
-  });
-  const terrainKm = stage.terrainAvailable === null ? 0 : vertexSpacingKm(finest, radiusKm);
-  const sampleKm = Math.max(terrainKm, (inputs.albedoTexelKm ?? 0) / 2, 0.001);
+  const sampleKm = Math.max((inputs.albedoTexelKm ?? 1.5) / 2, 0.5);
   const fov = (camera.fov * Math.PI) / 180;
   return sharpHeightKm(radiusKm, sampleKm, fov / heightPx, fov, ORBIT_MAX_PX_PER_SAMPLE);
 }

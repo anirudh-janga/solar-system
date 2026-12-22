@@ -1,6 +1,6 @@
 # PROC-7 · Remove Static Assets, Update CI & Final Verification
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Complete the transition to a 100% procedural solar system: delete all static world assets (`public/data/`), remove obsolete data pipelines and `3d-tiles-renderer`, update CI/Pages/capture/perf tooling and documentation, and run full end-to-end verification.

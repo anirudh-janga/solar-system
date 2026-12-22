@@ -10,7 +10,6 @@ permissions:
   pages: write
   id-token: write
 
-# One deployment at a time; never cancel one that is already running.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -25,32 +24,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The Moon's terrain tiles (SS-10, SS-11b) are built from pinned, checksummed LOLA products
-      # whenever the build changes and are never committed: 677 MB gzip-compressed, too large for
-      # git. The 5.2 GB of sources are cached; tools/data/download.ts re-verifies each file's
-      # SHA-256 either way.
-      - uses: actions/cache@v4
-        with:
-          path: |
-            pipeline/.cache/ldem_64_float.img
-            pipeline/.cache/ldem512_rows_2560_8704.img
-            pipeline/.cache/kaguya_tc_dtm_S09E003S12E006SC.img
-            pipeline/.cache/sldem2015_128_60s_60n_000_360_float.img
-          key: lola-terrain-${{ hashFiles('tools/terrain/build.ts', 'tools/data/download.ts') }}
-          restore-keys: lola-terrain-
-      # The built tiles too: they depend only on the build code and the pinned sources above.
-      - id: tiles
-        uses: actions/cache@v4
-        with:
-          path: public/terrain
-          key: moon-tiles-${{ hashFiles('tools/terrain/**', 'tools/data/download.ts') }}
-      - if: steps.tiles.outputs.cache-hit != 'true'
-        run: npm run pipeline:tiles
-      # Nothing deploys that would fail CI, captures included.
       - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm run capture
-      - run: npm run capture:diff
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -2,9 +2,7 @@
 // mode, the labels and the controls need. One module per world builds it (worlds/moon.ts,
 // worlds/mars.ts), loaded only on that world's page (docs/stories/SS-13.md).
 import { PerspectiveCamera, type Scene, type UniformNode } from 'three/webgpu';
-import type { TilesRenderer } from '3d-tiles-renderer';
 import type { CameraPose, Viewpoint } from '../capture/viewpoints';
-import type { TileRange } from '../core/terrain';
 import type { Labels, Landmark } from '../scenes/labels';
 import { siteUrl } from '../site';
 
@@ -34,9 +32,9 @@ export interface Stage {
   /** The page's exposure over core/photometry.ts's EXPOSURE (Mercury's, W7); 1 if absent. */
   readonly exposureScale?: number;
   readonly albedoDecodedMean: number | null;
-  /** Streamed terrain, when the view has relief, and which levels exist where. */
-  readonly terrain: TilesRenderer | null;
-  readonly terrainAvailable: readonly (readonly TileRange[])[] | null;
+  /** Legacy streamed terrain fields (always null in procedural mode). */
+  readonly terrain: null;
+  readonly terrainAvailable: null;
   /**
    * What orbit mode needs: the world's GM, the Sun's direction (scene), the albedo's texel size,
    * and Earth's centre (scene, km) for the earthrise tilt (docs/stories/SS-11e.md), where Earth
