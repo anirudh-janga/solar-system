@@ -48,6 +48,22 @@ describe('Hapke values for the Python port', () => {
       );
     }
     const fixture = JSON.parse(readFileSync(FILE, 'utf8')) as { laws: ReturnType<typeof values> };
-    expect(fixture.laws).toEqual(values());
+    const actual = values();
+    expect(actual.length).toBe(fixture.laws.length);
+    for (let i = 0; i < actual.length; i++) {
+      const a = actual[i]!;
+      const f = fixture.laws[i]!;
+      expect(a.name).toBe(f.name);
+      expect(a.p).toEqual(f.p);
+      expect(a.thetaBarDeg).toBe(f.thetaBarDeg);
+      expect(a.cases.length).toBe(f.cases.length);
+      for (let j = 0; j < a.cases.length; j++) {
+        expect(a.cases[j]!.i).toBe(f.cases[j]!.i);
+        expect(a.cases[j]!.e).toBe(f.cases[j]!.e);
+        expect(a.cases[j]!.g).toBe(f.cases[j]!.g);
+        // Portable across libm implementations (ARM64 macOS vs x86_64 Linux, 1 ULP).
+        expect(a.cases[j]!.value).toBeCloseTo(f.cases[j]!.value, 14);
+      }
+    }
   });
 });
