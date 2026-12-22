@@ -156,17 +156,29 @@ function tslSmoothPlainsMask(d: Vec3Node, warp: FloatNode): FloatNode {
   return mask;
 }
 
-function tslMercuryRays(d: Vec3Node, fine: FloatNode): FloatNode {
+function tslMercuryRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
   let rays: FloatNode = float(0);
   for (const c of RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = clamp(dot(d, centre), -1, 1);
-    const radial = smoothstep(Math.cos(c.rad * 9.5), Math.cos(c.rad * 0.65), cosAng);
+    const radial = smoothstep(
+      Math.cos(c.rad * 8.5),
+      Math.cos(c.rad * 0.65),
+      cosAng.add(detailNoise.sub(0.5).mul(0.05)),
+    );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
-    const streak = fbm3D(tangent.mul(16.0).add(centre.mul(11.0)), 3);
-    const pattern = smoothstep(0.45, 0.72, streak).mul(radial);
-    const halo = smoothstep(Math.cos(c.rad * 2.0), Math.cos(c.rad * 0.8), cosAng).mul(0.7);
-    rays = max(rays, max(pattern.mul(0.65), halo).mul(mix(0.8, 1.15, fine)));
+    const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
+    const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(9.0)), 3);
+    const fineDust = fbm3D(d.mul(15.0).add(centre.mul(4.0)), 3);
+    const pattern = smoothstep(0.47, 0.75, broadPlume)
+      .mul(smoothstep(0.32, 0.72, fineDust))
+      .mul(radial);
+    const halo = smoothstep(
+      Math.cos(c.rad * 2.1),
+      Math.cos(c.rad * 0.78),
+      cosAng.add(detailNoise.sub(0.5).mul(0.02)),
+    ).mul(0.55);
+    rays = max(rays, max(pattern.mul(0.5), halo));
   }
   return clamp(rays, 0, 1);
 }
@@ -202,17 +214,22 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
     const d = normalize(positionLocal).toVar('mercDir');
     const baseNormal = normalize(normalLocal).toVar('mercGeomNormal');
 
-    const macroFbm = fbm3D(d.mul(3.6).add(vec3(-2.4, 1.8, 3.1)), 4).toVar('mercMacro');
-    const fineNoise = fbm3D(d.mul(24.0), 3).toVar('mercFine');
-    const plains = tslSmoothPlainsMask(d, macroFbm.sub(0.5)).toVar('mercPlains');
+    const macroFbm = fbm3D(d.mul(3.6).add(vec3(-2.4, 1.8, 3.1)), 4);
+    const midFbm = fbm3D(d.mul(10.0).add(vec3(2.9, -3.7, 1.4)), 4);
+    const fineNoise = fbm3D(d.mul(24.0), 3);
+    const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
+    const plains = tslSmoothPlainsMask(d, macroFbm.sub(0.5).add(midFbm.sub(0.5).mul(0.45)));
 
     // Heavy multi-scale Voronoi cratering + tectonic lobate scarps
-    const medCraters = craterField3D(d, 11.5).toVar('mercMedCraters');
-    const smallCraters = craterField3D(d.add(vec3(-3.3, 5.1, -1.9)), 30.0).toVar(
-      'mercSmallCraters',
-    );
-    const craterWeight = mix(float(1.0), float(0.45), plains);
-    const craterRelief = medCraters.mul(0.6).add(smallCraters.mul(0.4)).mul(craterWeight);
+    const bigCraters = craterField3D(d.add(vec3(2.1, -1.4, 3.3)), 5.8);
+    const medCraters = craterField3D(d, 11.5);
+    const smallCraters = craterField3D(d.add(vec3(-3.3, 5.1, -1.9)), 28.0);
+    const craterWeight = mix(float(1.0), float(0.4), plains);
+    const craterRelief = bigCraters
+      .mul(0.4)
+      .add(medCraters.mul(0.38))
+      .add(smallCraters.mul(0.22))
+      .mul(craterWeight);
 
     const perturbedBodyNormal = perturbBodyNormalTSL(
       d,
@@ -223,22 +240,23 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
           .add(craterField3D(p.add(vec3(-3.3, 5.1, -1.9)), 28.0).mul(0.28))
           .add(ridgedFbm3D(p.mul(16.0), 2).mul(0.2)),
       0.003,
-      0.011,
+      0.012,
     );
-    const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal)).toVar('mercNormal');
+    const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal));
 
     // Calibrated Mercury reflectance & colour: darker slate-taupe crust, dark blue-grey LRM
     // patches, warmer volcanic plains (Caloris / Borealis), and bright young crater rays
-    const lrmPatch = smoothstep(0.58, 0.78, fbm3D(d.mul(5.2).add(vec3(6.1, -4.2, 2.3)), 3));
-    const rays = tslMercuryRays(d, fineNoise).toVar('mercRays');
+    const lrmPatch = smoothstep(0.55, 0.77, fbm3D(d.mul(5.2).add(vec3(6.1, -4.2, 2.3)), 3));
+    const rays = tslMercuryRays(d, midFbm, warpVec);
 
     const baseAlbedo = float(0.072)
-      .add(macroFbm.sub(0.5).mul(0.018))
+      .add(macroFbm.sub(0.5).mul(0.02))
+      .add(midFbm.sub(0.5).mul(0.014))
       .add(fineNoise.sub(0.5).mul(0.01))
       .mul(mix(float(1.0), float(1.16), plains))
-      .mul(mix(float(1.0), float(0.68), lrmPatch))
-      .mul(float(1.0).add(craterRelief.mul(0.24)))
-      .add(rays.mul(0.055));
+      .mul(mix(float(1.0), float(0.66), lrmPatch))
+      .mul(float(1.0).add(craterRelief.mul(0.34)))
+      .add(rays.mul(0.048));
     const albedo = clamp(baseAlbedo, 0.032, 0.17);
 
     const crustTint = vec3(1.04, 0.99, 0.92); // warm slate-taupe

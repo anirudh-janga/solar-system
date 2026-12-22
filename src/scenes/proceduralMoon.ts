@@ -39,6 +39,7 @@ import {
   craterField3D,
   fbm3D,
   perturbBodyNormalTSL,
+  ridgedFbm3D,
   type FloatNode,
   type Vec3Node,
 } from './proceduralNoise';
@@ -155,38 +156,48 @@ export interface ProceduralMoonOptions {
   readonly earthshineBoost?: UniformNode<'float', number>;
 }
 
-/** TSL mare mask in [0, 1] from real nearside basin centres warped by 3D FBM. */
-function tslMareMask(d: Vec3Node, warp: FloatNode): FloatNode {
+/** TSL organic mare mask in [0, 1] with jagged fractured coastlines & basalt bays. */
+function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): FloatNode {
   let mask: FloatNode = float(0);
+  const edgeNoise = warpCoarse.mul(0.14).add(warpFine.mul(0.065));
   for (const m of MARIA_VECS) {
     const centre = vec3(m.dir[0], m.dir[1], m.dir[2]);
-    // Approximate angular distance via chord length: 2 * asin(|d - c| / 2) ≈ |d - c| for small angles
-    // Using acos-free dot-based proximity: cos(ang) = dot(d, c)
     const cosAng = dot(d, centre);
-    const cosInner = Math.cos(m.rad * 0.68);
-    const cosOuter = Math.cos(m.rad * 1.15);
-    const w = smoothstep(cosOuter, cosInner, cosAng.add(warp.mul(0.055)));
+    const cosInner = Math.cos(m.rad * 0.72);
+    const cosOuter = Math.cos(m.rad * 1.18);
+    const w = smoothstep(cosOuter, cosInner, cosAng.add(edgeNoise));
     mask = max(mask, w);
   }
-  return mask;
+  // Break up uniform mare interiors with faint highland islands & lava-flow shorelines
+  const islandBreak = smoothstep(0.68, 0.86, warpFine.add(0.5));
+  return clamp(mask.mul(float(1).sub(islandBreak.mul(0.45))), 0, 1);
 }
 
-/** TSL bright ejecta rays radiating from young impact craters (Tycho, Copernicus, Kepler, Aristarchus). */
-function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode): FloatNode {
+/** TSL realistic dusty feathered ejecta plumes (organic wispy streaks, never geometric spokes). */
+function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
   let rays: FloatNode = float(0);
   for (const c of RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = clamp(dot(d, centre), -1, 1);
-    // Radial falloff out to ~6–9 crater radii
-    const rayReach = Math.cos(c.rad * 7.5);
-    const radial = smoothstep(rayReach, Math.cos(c.rad * 0.7), cosAng);
-    // Azimuthal streaks around the crater centre using tangential direction noise
+    const rayReach = Math.cos(c.rad * 7.2);
+    const radial = smoothstep(
+      rayReach,
+      Math.cos(c.rad * 0.65),
+      cosAng.add(detailNoise.sub(0.5).mul(0.06)),
+    );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
-    const streak = fbm3D(tangent.mul(14.0).add(centre.mul(9.0)), 3);
-    const rayPattern = smoothstep(0.46, 0.72, streak).mul(radial);
-    // Bright rim halo right around the crater
-    const rimHalo = smoothstep(Math.cos(c.rad * 1.8), Math.cos(c.rad * 0.8), cosAng).mul(0.65);
-    rays = max(rays, max(rayPattern.mul(0.55), rimHalo).mul(mix(0.75, 1.15, detailNoise)));
+    const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
+    const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(7.0)), 3);
+    const fineDust = fbm3D(d.mul(14.0).add(centre.mul(5.0)), 3);
+    const plume = smoothstep(0.48, 0.76, broadPlume)
+      .mul(smoothstep(0.32, 0.72, fineDust))
+      .mul(radial);
+    const blanket = smoothstep(
+      Math.cos(c.rad * 2.1),
+      Math.cos(c.rad * 0.75),
+      cosAng.add(detailNoise.sub(0.5).mul(0.025)),
+    ).mul(0.52);
+    rays = max(rays, max(plume.mul(0.42), blanket));
   }
   return clamp(rays, 0, 1);
 }
@@ -231,48 +242,59 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const d = normalize(positionLocal).toVar('moonDir');
     const baseNormal = normalize(normalLocal).toVar('moonGeomNormal');
 
-    // Low-frequency organic warp and mineral variation (mobile-friendly 4 octaves)
-    const macroFbm = fbm3D(d.mul(3.2).add(vec3(1.7, -2.3, 0.9)), 4).toVar('moonMacro');
-    const fineNoise = fbm3D(d.mul(22.0), 3).toVar('moonFine');
-    const mare = tslMareMask(d, macroFbm.sub(0.5)).toVar('moonMare');
+    // Multi-scale organic warp, regolith mottling, and ridged highlands
+    const macroFbm = fbm3D(d.mul(3.4).add(vec3(1.7, -2.3, 0.9)), 4);
+    const midFbm = fbm3D(d.mul(9.5).add(vec3(-3.1, 2.4, -1.8)), 4);
+    const fineNoise = fbm3D(d.mul(24.0), 3);
+    const ridges = ridgedFbm3D(d.mul(7.5), 3);
+    const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
+    const mare = tslMareMask(d, macroFbm.sub(0.5), midFbm.sub(0.5));
 
-    // Multi-scale procedural Voronoi craters (2×2×2 mobile-fast)
-    const medCraters = craterField3D(d, 10.5).toVar('moonMedCraters');
-    const smallCraters = craterField3D(d.add(vec3(4.1, -2.7, 1.3)), 28.0).toVar('moonSmallCraters');
-    // Highlands are more heavily cratered than younger mare basalt plains
-    const craterWeight = mix(float(1.0), float(0.42), mare);
-    const craterRelief = medCraters.mul(0.65).add(smallCraters.mul(0.35)).mul(craterWeight);
+    // Three-scale procedural Voronoi craters (large ancient + medium + small)
+    const bigCraters = craterField3D(d.add(vec3(-1.9, 3.2, 0.7)), 5.4);
+    const medCraters = craterField3D(d, 11.5);
+    const smallCraters = craterField3D(d.add(vec3(4.1, -2.7, 1.3)), 26.0);
+    // Highlands are saturated with craters; maria have sparser post-flooding craters
+    const craterWeight = mix(float(1.0), float(0.35), mare);
+    const craterRelief = bigCraters
+      .mul(0.42)
+      .add(medCraters.mul(0.38))
+      .add(smallCraters.mul(0.2))
+      .mul(craterWeight);
 
     // Lightweight tangent-plane normal perturbation for crisp terminator micro-relief
-    const bumpBlend = mix(float(1.0), float(0.42), mare);
+    const bumpBlend = mix(float(1.0), float(0.38), mare);
     const perturbedBodyNormal = perturbBodyNormalTSL(
       d,
       baseNormal,
       (p) =>
-        craterField3D(p, 10.5)
-          .mul(0.55)
+        craterField3D(p, 11.5)
+          .mul(0.52)
           .add(craterField3D(p.add(vec3(4.1, -2.7, 1.3)), 26.0).mul(0.3))
-          .add(fbm3D(p.mul(32.0), 2).mul(0.15)),
+          .add(fbm3D(p.mul(30.0), 2).mul(0.18)),
       0.003,
-      0.012,
+      0.013,
     );
     const finalBodyNormal = normalize(mix(baseNormal, perturbedBodyNormal, bumpBlend));
-    const normal = normalize(bodyToSceneMat3.mul(finalBodyNormal)).toVar('moonNormal');
+    const normal = normalize(bodyToSceneMat3.mul(finalBodyNormal));
 
-    // Lunar albedo & subtle mineral tint (highland anorthosite vs titanium/iron basalt maria)
-    const highlandAlbedo = float(0.044)
-      .add(macroFbm.sub(0.5).mul(0.014))
-      .add(fineNoise.sub(0.5).mul(0.008));
-    const mareAlbedo = float(0.019)
-      .add(macroFbm.sub(0.5).mul(0.007))
-      .add(fineNoise.sub(0.5).mul(0.004));
-    const rays = tslEjectaRays(d, fineNoise).toVar('moonRays');
-    // Fresh crater rims brighten slightly; bowls darken slightly
-    const craterAlbedoMod = float(1.0).add(craterRelief.mul(0.24));
+    // Rich photographic lunar regolith albedo: mottled bright highlands, layered dark basalt flows
+    const highlandAlbedo = float(0.046)
+      .add(macroFbm.sub(0.5).mul(0.018))
+      .add(midFbm.sub(0.5).mul(0.014))
+      .add(fineNoise.sub(0.5).mul(0.01))
+      .add(ridges.sub(0.5).mul(0.01));
+    const mareAlbedo = float(0.0185)
+      .add(macroFbm.sub(0.5).mul(0.009))
+      .add(midFbm.sub(0.5).mul(0.007))
+      .add(fineNoise.sub(0.5).mul(0.005));
+    const rays = tslEjectaRays(d, midFbm, warpVec);
+    // Brighter rims/ejecta and darker shadowed bowls give real full-Moon depth
+    const craterAlbedoMod = float(1.0).add(craterRelief.mul(0.36));
     const albedo = clamp(
-      mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.022)),
-      0.012,
-      0.095,
+      mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.02)),
+      0.011,
+      0.098,
     );
 
     // Realistic yet visually crisp lunar mineral hues (LRO WAC 643/566/415 nm character)
