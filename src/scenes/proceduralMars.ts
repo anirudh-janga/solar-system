@@ -217,9 +217,10 @@ export function createProceduralMars(options: ProceduralMarsOptions): {
     const d = normalize(positionLocal).toVar('marsDir');
     const baseNormal = normalize(normalLocal).toVar('marsGeomNormal');
 
-    const macroFbm = fbm3D(d.mul(3.4).add(vec3(2.1, -1.5, 3.7)), 4).toVar('marsMacro');
-    const fineNoise = fbm3D(d.mul(18.0), 3).toVar('marsFine');
-    const ridges = ridgedFbm3D(d.mul(9.5), 3).toVar('marsRidges');
+    const macroFbm = fbm3D(d.mul(3.4).add(vec3(2.1, -1.5, 3.7)), 4);
+    const midFbm = fbm3D(d.mul(8.8).add(vec3(-2.7, 3.1, -1.4)), 4);
+    const fineNoise = fbm3D(d.mul(20.0), 3);
+    const ridges = ridgedFbm3D(d.mul(10.5), 3);
 
     // Southern highlands vs smoother northern lowlands
     const highlands = float(1).sub(smoothstep(-0.08, 0.32, d.z.add(macroFbm.sub(0.5).mul(0.24))));
@@ -233,19 +234,25 @@ export function createProceduralMars(options: ProceduralMarsOptions): {
           .mul(mix(float(0.18), float(0.52), highlands))
           .add(ridgedFbm3D(p.mul(14.0), 2).mul(0.32)),
       0.0035,
-      0.007,
+      0.0085,
     );
-    const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal)).toVar('marsNormal');
+    const normal = normalize(bodyToSceneMat3.mul(perturbedBodyNormal));
 
     // Martian mineral palette: bright ochre dust, iron-oxide terracotta, dark basaltic provinces
-    const darkBasalt = tslDarkBasaltMask(d, macroFbm.sub(0.5)).toVar('marsBasalt');
-    const brightDust = vec3(0.42, 0.21, 0.105);
-    const ochreRock = vec3(0.31, 0.145, 0.072);
-    const basaltCol = vec3(0.115, 0.072, 0.052);
+    const darkBasalt = tslDarkBasaltMask(d, macroFbm.sub(0.5).add(midFbm.sub(0.5).mul(0.55)));
+    const brightDust = vec3(0.45, 0.225, 0.11);
+    const ochreRock = vec3(0.29, 0.135, 0.068);
+    const basaltCol = vec3(0.1, 0.064, 0.048);
 
-    const dustBlend = smoothstep(0.32, 0.72, macroFbm.mul(0.7).add(fineNoise.mul(0.3)));
+    const dustBlend = smoothstep(
+      0.28,
+      0.74,
+      macroFbm.mul(0.5).add(midFbm.mul(0.32)).add(fineNoise.mul(0.18)),
+    );
     let surfaceCol: Vec3Node = mix(ochreRock, brightDust, dustBlend);
-    surfaceCol = mix(surfaceCol, basaltCol, darkBasalt.mul(mix(0.65, 1.0, ridges)));
+    surfaceCol = mix(surfaceCol, basaltCol, darkBasalt.mul(mix(0.62, 1.0, ridges)));
+    // Subtle dark volcanic/canyon streaks in ridged escarpments
+    surfaceCol = surfaceCol.mul(mix(float(0.86), float(1.12), ridges));
 
     // Polar ice caps (Planum Boreum & Planum Australe) with organic spiral-chasma edge
     const latAbs = abs(d.z);
