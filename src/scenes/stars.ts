@@ -21,8 +21,8 @@ import {
   varying,
   vec4,
 } from 'three/tsl';
-import { decodeStars, type StarField } from '../core/stars';
-import { siteUrl } from '../site';
+import { generateStarField } from '../core/proceduralStars';
+import { type StarField } from '../core/stars';
 
 /**
  * Point-spread function width in CSS pixels. Fixed on screen: a star is a point at any zoom,
@@ -49,10 +49,9 @@ export const NOMINAL_STAR_EXPOSURE = 9.2;
 export const STAR_BOOST = 100_000;
 export const STAR_BOOST_MAGNITUDES = 12.5;
 
-export async function loadStarField(): Promise<StarField> {
-  const response = await fetch(siteUrl('data/stars/bsc5.bin'));
-  if (!response.ok) throw new Error(`star catalogue failed to load: HTTP ${response.status}`);
-  return decodeStars(await response.arrayBuffer());
+/** Generate the deterministic procedural Milky Way + anchor starfield (zero static fetches). */
+export function loadStarField(): Promise<StarField> {
+  return Promise.resolve(generateStarField());
 }
 
 export interface StarMeshOptions {
