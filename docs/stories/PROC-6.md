@@ -1,6 +1,6 @@
 # PROC-6 · Procedural Mercury & Inner-System Neighbours
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Recreate Mercury and its inner-system sky neighbours (Venus, Earth, Moon) completely procedurally, capturing Mercury's heavily cratered crust, Caloris Basin, lobate scarps, bright-rayed young craters, and intense inner-system solar exposure.
