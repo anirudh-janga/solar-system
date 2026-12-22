@@ -1,6 +1,6 @@
 # PROC-3 · Shared GPU Procedural Engine (TSL 3D Noise, Displaced Geometry & Atmosphere)
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Build a reusable, mobile-optimized procedural rendering foundation in TSL (`three/tsl`) and Three.js WebGPU that produces seamless 3D planetary surfaces with real geometric depth and smooth frame times on Apple Silicon iPhones and iPads.
