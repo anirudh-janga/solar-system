@@ -128,12 +128,19 @@ export function craterField3D(pIn: Vec3Node, scale: number): FloatNode {
     }
   }
 
-  // Normalize to crater radius ~0.36 of cell size
+  // Normalize to crater radius ~0.36 of cell size; C1-smooth bowl & rim (zero step discontinuity)
   const r = clamp(minDist.div(0.36), 0, 1.5).toVar();
-  // Smooth bowl inside r < 1, raised rim peaking near r = 1, fading to 0 by r = 1.45
-  const bowl = r.mul(r).sub(1).mul(step(r, 1.0)).mul(0.75);
-  const rimBand = clamp(float(1).sub(abs(r.sub(1.0)).div(0.4)), 0, 1);
-  const rim = rimBand.mul(rimBand).mul(0.22);
+  const t = clamp(r, 0, 1).toVar();
+  const bowl = t
+    .mul(t)
+    .mul(float(3).sub(t.mul(2)))
+    .sub(1)
+    .mul(0.55);
+  const rimBand = clamp(float(1).sub(abs(r.sub(1.0)).div(0.45)), 0, 1).toVar();
+  const rim = rimBand
+    .mul(rimBand)
+    .mul(float(3).sub(rimBand.mul(2)))
+    .mul(0.18);
   return bowl.add(rim);
 }
 
@@ -159,8 +166,8 @@ export function perturbBodyNormalTSL(
   const h1 = heightFn(normalize(d.add(t1.mul(eps))));
   const h2 = heightFn(normalize(d.add(t2.mul(eps))));
 
-  const grad1 = h1.sub(h0).div(eps).mul(strength);
-  const grad2 = h2.sub(h0).div(eps).mul(strength);
+  const grad1 = clamp(h1.sub(h0).div(eps).mul(strength), -0.85, 0.85);
+  const grad2 = clamp(h2.sub(h0).div(eps).mul(strength), -0.85, 0.85);
   return normalize(baseNormal.sub(t1.mul(grad1)).sub(t2.mul(grad2)));
 }
 

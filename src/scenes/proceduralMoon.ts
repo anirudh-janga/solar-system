@@ -244,19 +244,19 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const craterRelief = medCraters.mul(0.65).add(smallCraters.mul(0.35)).mul(craterWeight);
 
     // Lightweight tangent-plane normal perturbation for crisp terminator micro-relief
-    const bumpStrength = mix(float(0.055), float(0.025), mare);
+    const bumpBlend = mix(float(1.0), float(0.42), mare);
     const perturbedBodyNormal = perturbBodyNormalTSL(
       d,
       baseNormal,
       (p) =>
         craterField3D(p, 10.5)
           .mul(0.55)
-          .add(craterField3D(p.add(vec3(4.1, -2.7, 1.3)), 28.0).mul(0.3))
-          .add(fbm3D(p.mul(36.0), 2).mul(0.15)),
-      0.0022,
-      1.0,
+          .add(craterField3D(p.add(vec3(4.1, -2.7, 1.3)), 26.0).mul(0.3))
+          .add(fbm3D(p.mul(32.0), 2).mul(0.15)),
+      0.003,
+      0.012,
     );
-    const finalBodyNormal = normalize(mix(baseNormal, perturbedBodyNormal, bumpStrength.mul(8.0)));
+    const finalBodyNormal = normalize(mix(baseNormal, perturbedBodyNormal, bumpBlend));
     const normal = normalize(bodyToSceneMat3.mul(finalBodyNormal)).toVar('moonNormal');
 
     // Lunar albedo & subtle mineral tint (highland anorthosite vs titanium/iron basalt maria)
