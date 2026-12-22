@@ -19,7 +19,7 @@ import {
   Fn,
   mix,
   normalize,
-  normalWorld,
+  normalWorldGeometry,
   positionWorld,
   pow,
   smoothstep,
@@ -100,7 +100,7 @@ export function createDisplacedBodyGeometry(
   // Weld vertex normals across the ±180° UV seam (column 0 and column `widthSegments`)
   const norm = geometry.getAttribute('normal');
   const stride = widthSegments + 1;
-  for (let row = 0; row <= heightSegments; row++) {
+  for (let row = 1; row < heightSegments; row++) {
     const a = row * stride;
     const b = row * stride + widthSegments;
     const nx = norm.getX(a) + norm.getX(b);
@@ -109,6 +109,23 @@ export function createDisplacedBodyGeometry(
     const l = Math.hypot(nx, ny, nz) || 1;
     norm.setXYZ(a, nx / l, ny / l, nz / l);
     norm.setXYZ(b, nx / l, ny / l, nz / l);
+  }
+  // Average normals across all duplicated vertices at both poles to prevent pinwheel shading
+  for (const poleRow of [0, heightSegments]) {
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    for (let col = 0; col <= widthSegments; col++) {
+      const idx = poleRow * stride + col;
+      sx += norm.getX(idx);
+      sy += norm.getY(idx);
+      sz += norm.getZ(idx);
+    }
+    const l = Math.hypot(sx, sy, sz) || 1;
+    for (let col = 0; col <= widthSegments; col++) {
+      const idx = poleRow * stride + col;
+      norm.setXYZ(idx, sx / l, sy / l, sz / l);
+    }
   }
   norm.needsUpdate = true;
   geometry.computeBoundingSphere();
@@ -133,17 +150,20 @@ export interface AtmosphereOptions {
   readonly intensity: number;
   /** Fresnel falloff exponent (higher = tighter limb halo). */
   readonly rimPower?: number;
+  /** Optional body-to-scene rotation matrix for oblate planets. */
+  readonly bodyMatrix?: Matrix4;
   /** Optional scene object name. */
   readonly name?: string;
 }
 
 /**
  * Lightweight single-draw-call atmospheric scattering halo rendered on a BackSide shell.
- * Smooth, branch-free, zero depth-fighting under reversed-Z float32 depth.
+ * Uses `normalWorldGeometry` (always outward-pointing even on BackSide in Three.js r184),
+ * peaks smoothly at the planet limb, and fades to 0 at the outer shell boundary.
  */
 export function createAtmosphereMesh(options: AtmosphereOptions): Mesh {
   const [rx, ry, rz] = options.radiiKm;
-  const s = options.scale;
+  const s = Math.max(1.001, options.scale);
   const geometry = new SphereGeometry(1, 96, 48).rotateX(Math.PI / 2);
   geometry.scale(rx * s, ry * s, rz * s);
 
@@ -151,14 +171,17 @@ export function createAtmosphereMesh(options: AtmosphereOptions): Mesh {
   const dayCol = uniform(new Vector3(...options.dayColour));
   const twilightCol = uniform(new Vector3(...options.twilightColour));
   const rimPower = options.rimPower ?? 3.5;
+  // On a BackSide shell of radius s*R, dot(n_outward, view) = 0 at the outer edge and
+  // -sqrt(1 - 1/s^2) at the planet limb. Normalizing by limbCos peaks at the limb and
+  // falls smoothly to 0 at the outer mesh boundary with zero hard cutoff.
+  const limbCos = Math.sqrt(Math.max(1e-6, 1 - 1 / (s * s)));
 
   const material = new MeshBasicNodeMaterial();
   material.colorNode = Fn(() => {
-    // BackSide shell: outward normal is normalize(normalWorld)
-    const n = normalize(normalWorld);
+    // normalWorldGeometry stays outward-pointing on BackSide (unlike normalWorld which flips).
+    const n = normalize(normalWorldGeometry);
     const view = normalize(cameraPosition.sub(positionWorld));
-    // Grazing limb factor peaks right outside the planet silhouette and fades smoothly outward
-    const rim = pow(clamp(float(1).sub(dot(n, view).negate()), 0, 1), rimPower);
+    const rim = pow(clamp(dot(n, view).negate().div(limbCos), 0, 1), rimPower);
     const ndl = dot(n, sun);
     // Illuminated on the day side, soft twilight band across the terminator, black on night side
     const sunMask = smoothstep(-0.22, 0.35, ndl);
@@ -178,12 +201,14 @@ export function createAtmosphereMesh(options: AtmosphereOptions): Mesh {
 
   const mesh = new Mesh(geometry, material);
   mesh.name = options.name ?? 'atmosphere';
+  if (options.bodyMatrix !== undefined) {
+    mesh.matrix.copy(options.bodyMatrix);
+  }
   if (options.centreScene !== undefined) {
-    mesh.position.set(...options.centreScene);
+    mesh.matrix.setPosition(...options.centreScene);
   }
   mesh.renderOrder = 1;
   mesh.matrixAutoUpdate = false;
-  mesh.updateMatrix();
   mesh.matrixWorldNeedsUpdate = true;
   return mesh;
 }

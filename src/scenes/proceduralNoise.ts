@@ -29,7 +29,7 @@ export type Vec3Node = Node<'vec3'>;
 export function hash31(pIn: Vec3Node): FloatNode {
   const p = fract(pIn.mul(0.1031)).toVar();
   const d = dot(p, vec3(p.y, p.z, p.x).add(33.33));
-  const q = p.add(d);
+  const q = p.add(d).toVar();
   return fract(q.x.add(q.y).mul(q.z));
 }
 
@@ -37,7 +37,7 @@ export function hash31(pIn: Vec3Node): FloatNode {
 export function hash33(pIn: Vec3Node): Vec3Node {
   const p = fract(pIn.mul(vec3(0.1031, 0.103, 0.0973))).toVar();
   const d = dot(p, vec3(p.y, p.x, p.z).add(33.33));
-  const q = p.add(d);
+  const q = p.add(d).toVar();
   return fract(vec3(q.x.add(q.y), q.x.add(q.z), q.y.add(q.z)).mul(vec3(q.z, q.y, q.x)));
 }
 
