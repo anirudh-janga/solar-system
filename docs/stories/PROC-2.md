@@ -1,6 +1,6 @@
 # PROC-2 · Core Procedural Math (Analytical Ephemeris, Procedural Stars & Landmarks)
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Replace static SPICE JSON/binary ephemerides, the static Bright Star Catalogue binary (`bsc5.bin`), and static landmark JSON files with pure TypeScript analytical/procedural generators in `src/core/` (zero `three` imports).
