@@ -1,6 +1,6 @@
 # PROC-4 · Procedural Moon & Procedural Earth
 
-**Status:** Planned
+**Status:** Done
 
 ## Goal
 Recreate The Moon and Earth (in the Moon's sky) completely procedurally — balancing geological realism (real basin/crater placements, Sato Hapke photometry, earthshine) with visually striking detail (3D cratered relief, ray systems, Earth's continents, oceans with specular glint, clouds, and atmospheric halo).

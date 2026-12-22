@@ -8,6 +8,7 @@ import {
   dot,
   float,
   Fn,
+  length,
   max,
   mix,
   normalize,
@@ -133,9 +134,11 @@ export function createEarth(epoch: MoonEpoch, body: EarthBody): Group {
     const cloudNoise = fbm3D(cloudP, 5).toVar('earthCloud');
     const cloudMask = smoothstep(0.49, 0.74, cloudNoise).toVar('earthCloudMask');
 
-    // Solar specular glint over ice-free oceans, attenuated by cloud cover
-    const halfVec = normalize(sun.add(view));
+    // Solar specular glint over sunlit, ice-free oceans, attenuated by cloud cover (zero on night side)
+    const hv = sun.add(view);
+    const halfVec = hv.div(max(length(hv), 1e-5));
     const spec = pow(max(dot(normal, halfVec), 0), 48)
+      .mul(smoothstep(float(0), float(0.08), ndl))
       .mul(float(1).sub(landMask))
       .mul(float(1).sub(iceMask))
       .mul(float(1).sub(cloudMask.mul(0.85)))
