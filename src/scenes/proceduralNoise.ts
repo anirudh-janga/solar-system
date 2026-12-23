@@ -17,6 +17,7 @@ import {
   normalize,
   pow,
   smoothstep,
+  sqrt,
   step,
   vec3,
 } from 'three/tsl';
@@ -96,6 +97,76 @@ export function valueNoise3D(p: Vec3Node): FloatNode {
   return valueNoise3DFn(p);
 }
 
+/**
+ * Smooth quintic-interpolated 3D gradient (Perlin) noise in [0, 1], compiled as a single WGSL
+ * function. Unlike value noise, extrema are not pinned to cubic lattice corners, eliminating
+ * axis-aligned square/grid contours across planetary terrain and normal maps.
+ */
+const gradNoise3DFn = Fn(([p]: [Vec3Node]) => {
+  const i = floor(p);
+  const f = fract(p);
+  const u = f
+    .mul(f)
+    .mul(f)
+    .mul(f.mul(f.mul(6).sub(15)).add(10));
+
+  const g000 = hash33Fn(i).mul(2).sub(1);
+  const g100 = hash33Fn(i.add(vec3(1, 0, 0)))
+    .mul(2)
+    .sub(1);
+  const g010 = hash33Fn(i.add(vec3(0, 1, 0)))
+    .mul(2)
+    .sub(1);
+  const g110 = hash33Fn(i.add(vec3(1, 1, 0)))
+    .mul(2)
+    .sub(1);
+  const g001 = hash33Fn(i.add(vec3(0, 0, 1)))
+    .mul(2)
+    .sub(1);
+  const g101 = hash33Fn(i.add(vec3(1, 0, 1)))
+    .mul(2)
+    .sub(1);
+  const g011 = hash33Fn(i.add(vec3(0, 1, 1)))
+    .mul(2)
+    .sub(1);
+  const g111 = hash33Fn(i.add(vec3(1, 1, 1)))
+    .mul(2)
+    .sub(1);
+
+  const n000 = dot(g000, f);
+  const n100 = dot(g100, f.sub(vec3(1, 0, 0)));
+  const n010 = dot(g010, f.sub(vec3(0, 1, 0)));
+  const n110 = dot(g110, f.sub(vec3(1, 1, 0)));
+  const n001 = dot(g001, f.sub(vec3(0, 0, 1)));
+  const n101 = dot(g101, f.sub(vec3(1, 0, 1)));
+  const n011 = dot(g011, f.sub(vec3(0, 1, 1)));
+  const n111 = dot(g111, f.sub(vec3(1, 1, 1)));
+
+  const nx00 = mix(n000, n100, u.x);
+  const nx10 = mix(n010, n110, u.x);
+  const nx01 = mix(n001, n101, u.x);
+  const nx11 = mix(n011, n111, u.x);
+
+  const nxy0 = mix(nx00, nx10, u.y);
+  const nxy1 = mix(nx01, nx11, u.y);
+  return clamp(mix(nxy0, nxy1, u.z).mul(0.62).add(0.5), 0, 1);
+}).setLayout({
+  name: 'gradNoise3D',
+  type: 'float',
+  inputs: [{ name: 'p', type: 'vec3' }],
+});
+
+/** Orthonormal 3D rotation between FBM octaves to break any residual lattice axis alignment. */
+function rotateOctave(p: Vec3Node, lacunarity: number, shift: Vec3Node): Vec3Node {
+  return vec3(
+    p.y.mul(0.8).add(p.z.mul(0.6)),
+    p.x.mul(-0.8).add(p.y.mul(0.36)).sub(p.z.mul(0.48)),
+    p.x.mul(-0.6).sub(p.y.mul(0.48)).add(p.z.mul(0.64)),
+  )
+    .mul(lacunarity)
+    .add(shift);
+}
+
 /** Shared WGSL FBM helpers by octave count so each octave count compiles to one tiny WGSL fn. */
 function makeFbmFn(octaves: number) {
   return Fn(([pIn]: [Vec3Node]) => {
@@ -104,9 +175,9 @@ function makeFbmFn(octaves: number) {
     let norm = 0;
     let p: Vec3Node = pIn;
     for (let i = 0; i < octaves; i++) {
-      sum = sum.add(valueNoise3DFn(p).mul(amp));
+      sum = sum.add(gradNoise3DFn(p).mul(amp));
       norm += amp;
-      p = p.mul(2.03).add(vec3(17.3, -11.7, 5.9));
+      p = rotateOctave(p, 2.03, vec3(17.3, -11.7, 5.9));
       amp *= 0.5;
     }
     return sum.div(norm);
@@ -136,10 +207,13 @@ function makeRidgedFbmFn(octaves: number) {
     let norm = 0;
     let p: Vec3Node = pIn;
     for (let i = 0; i < octaves; i++) {
-      const ridge = float(1).sub(abs(valueNoise3DFn(p).mul(2).sub(1)));
+      const signed = gradNoise3DFn(p).mul(2).sub(1);
+      // C1-smooth ridge crest (no knife-edge derivative discontinuity at signed = 0)
+      const smoothAbs = sqrt(signed.mul(signed).add(0.06));
+      const ridge = clamp(float(1.025).sub(smoothAbs).div(0.78), 0, 1);
       sum = sum.add(ridge.mul(ridge).mul(amp));
       norm += amp;
-      p = p.mul(2.07).add(vec3(13.1, -7.4, 21.8));
+      p = rotateOctave(p, 2.07, vec3(13.1, -7.4, 21.8));
       amp *= 0.5;
     }
     return sum.div(norm);
