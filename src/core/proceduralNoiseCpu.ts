@@ -78,12 +78,18 @@ export function ridgedFbm3Cpu(x: number, y: number, z: number, octaves = 4): num
   let py = y;
   let pz = z;
   for (let i = 0; i < octaves; i++) {
-    const v = 1 - Math.abs(valueNoise3Cpu(px, py, pz) * 2 - 1);
+    const signed = valueNoise3Cpu(px, py, pz) * 2 - 1;
+    const smoothAbs = Math.sqrt(signed * signed + 0.06);
+    const v = Math.max(0, Math.min(1, (1.025 - smoothAbs) / 0.78));
     sum += v * v * amp;
     norm += amp;
-    px = px * 2.07 + 13.1;
-    py = py * 2.07 - 7.4;
-    pz = pz * 2.07 + 21.8;
+    // Orthonormal 3D rotation + lacunarity 2.07 to avoid axis-aligned lattice ridges
+    const nx = (py * 0.8 + pz * 0.6) * 2.07 + 13.1;
+    const ny = (-px * 0.8 + py * 0.36 - pz * 0.48) * 2.07 - 7.4;
+    const nz = (-px * 0.6 - py * 0.48 + pz * 0.64) * 2.07 + 21.8;
+    px = nx;
+    py = ny;
+    pz = nz;
     amp *= 0.5;
   }
   return sum / norm;

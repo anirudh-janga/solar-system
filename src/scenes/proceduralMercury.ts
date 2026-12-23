@@ -249,8 +249,8 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
         return craterField3D(pw.add(vec3(2.1, -1.4, 3.3)), 5.4)
           .mul(0.28)
           .add(craterField3D(pr.add(vec3(-1.3, 2.7, -2.1)), 11.5).mul(0.28))
-          .add(ridgedFbm3D(p.mul(14.0), 2).mul(0.26))
-          .add(fbm3D(p.mul(24.0), 2).mul(0.18));
+          .add(ridgedFbm3D(p.mul(12.0), 3).mul(0.22))
+          .add(fbm3D(p.mul(24.0), 3).mul(0.22));
       },
       0.0032,
       0.0068,
