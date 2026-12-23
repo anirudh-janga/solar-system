@@ -279,15 +279,20 @@ async function start(): Promise<void> {
     }
   };
 
+  // The height orbits are planned for, device pixels: the screen's own, whatever resolution frames
+  // are drawn at just now, so the lowest orbit does not move with the frame rate.
+  const screenHeightPx = (): number =>
+    Math.floor(canvas.clientHeight * Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+
   if (captureId !== null) {
     // Capture mode: exactly one frame, no clock, no controls. Ready means the GPU has
     // finished it and the compositor has had a chance to present it.
     resize();
     const orbitSeed = viewpoint.body?.orbitSeed ?? null;
-    if (orbitSeed !== null) seededOrbitFlight(stage, camera, canvas.height, orbitSeed);
+    if (orbitSeed !== null) seededOrbitFlight(stage, camera, screenHeightPx(), orbitSeed);
     const orbitFrom = viewpoint.body?.orbitFrom ?? null;
     if (orbitFrom !== null) {
-      const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+      const minHeight = sharpOrbitHeightKm(stage, camera, screenHeightPx());
       const orbit =
         minHeight === null ? null : orbitOverLandmark(stage, orbitFrom.landmark, minHeight);
       if (orbit !== null && stage.radiusKm !== null) {
@@ -356,7 +361,7 @@ async function start(): Promise<void> {
   // point below the camera, flying towards the top of the screen, at the height the gestures left
   // the camera (never below the lowest sharp one), and glides there.
   const startFromView = (): OrbitFlight | null => {
-    const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+    const minHeight = sharpOrbitHeightKm(stage, camera, screenHeightPx());
     if (minHeight === null || stage.radiusKm === null || stage.orbitInputs === null) return null;
     const height = Math.max(camera.position.length() - stage.radiusKm, minHeight);
     camera.updateMatrixWorld();
@@ -388,7 +393,7 @@ async function start(): Promise<void> {
   // and the controls' farthest distance. Gestures only: never in the frame loop.
   let onOrbitHeight: (() => void) | null = null;
   const zoomOrbit = (factor: number): void => {
-    const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+    const minHeight = sharpOrbitHeightKm(stage, camera, screenHeightPx());
     if (flight === null || minHeight === null || stage.radiusKm === null) return;
     const maxHeight = (MAX_DISTANCE_RADII - 1) * stage.radiusKm;
     const height = flight.describe().heightKm * factor;
@@ -438,7 +443,7 @@ async function start(): Promise<void> {
   if (stage.ui !== null) {
     const describeOrbit = (f: OrbitFlight): string => {
       const { heightKm, speedKmS } = f.describe();
-      const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height) ?? 0;
+      const minHeight = sharpOrbitHeightKm(stage, camera, screenHeightPx()) ?? 0;
       const floor =
         heightKm <= minHeight + 0.5
           ? 'the lowest height the website\u2019s terrain stays sharp from on this screen'
@@ -464,7 +469,12 @@ async function start(): Promise<void> {
               const seed =
                 orbitParam === '' ? Math.floor(Math.random() * 2 ** 31) : Number(orbitParam);
               const f = begin(
-                seededOrbitFlight(stage, camera, canvas.height, Number.isFinite(seed) ? seed : 0),
+                seededOrbitFlight(
+                  stage,
+                  camera,
+                  screenHeightPx(),
+                  Number.isFinite(seed) ? seed : 0,
+                ),
               );
               return f === null ? null : describeOrbit(f);
             },
