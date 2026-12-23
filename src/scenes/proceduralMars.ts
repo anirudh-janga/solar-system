@@ -120,9 +120,14 @@ export function createProceduralMars(options: ProceduralMarsOptions): {
       const height = measured.z;
       const old = smoothstep(-2.2, 0.6, height).mul(smoothstep(3.6, 6.5, height).oneMinus());
       const ice = smoothstep(0.24, 0.34, measured.x).mul(smoothstep(0.93, 0.965, abs(d.z)));
+      const footprint = pixelFootprint(
+        radiiKm[0],
+        normalize(toScene.mul(shapeNormal)),
+        view,
+      ).toVar();
       const detail = relief({
         d,
-        footprint: pixelFootprint(radiiKm[0], normalize(toScene.mul(shapeNormal)), view).toVar(),
+        footprint,
         named,
         craters: levels,
         craterDensity: mix(0.1, 0.55, old).mul(ice.oneMinus()).toVar(),
@@ -130,7 +135,7 @@ export function createProceduralMars(options: ProceduralMarsOptions): {
         roughSlope: mix(0.035, 0.07, old).toVar(),
       });
       const normal = towardsViewer(
-        toScene.mul(normalize(shapeNormal.sub(detail.slope).sub(chasmaWalls(d)))),
+        toScene.mul(normalize(shapeNormal.sub(detail.slope).sub(chasmaWalls(d, footprint)))),
         view,
       ).toVar();
 

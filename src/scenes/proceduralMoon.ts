@@ -148,9 +148,10 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
             .or(brightestEarthshine.greaterThan(LEAST_VISIBLE))
         : float(1).greaterThan(0);
     If(seen, () => {
+      const footprint = pixelFootprint(radiusKm, normalize(toScene.mul(shapeNormal)), view).toVar();
       const detail = relief({
         d,
-        footprint: pixelFootprint(radiusKm, normalize(toScene.mul(shapeNormal)), view).toVar(),
+        footprint,
         named,
         craters: levels,
         // Highlands are saturated with craters; the maria have been resurfaced.
@@ -180,7 +181,7 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
         measured
           .add(shore)
           .mul(detail.mottle.mul(0.2).add(1))
-          .add(rayBrightness(d, rays).mul(0.015))
+          .add(rayBrightness(d, footprint, rays).mul(0.015))
           .add(detail.fresh.mul(0.012)),
         0.012,
       );

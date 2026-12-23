@@ -124,9 +124,14 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
         smoothstep(0.86, 0.93, dot(d, vec3(...plains[0]))),
         smoothstep(0.945, 0.965, dot(d, vec3(...plains[1]))),
       ).toVar();
+      const footprint = pixelFootprint(
+        radiiKm[0],
+        normalize(toScene.mul(shapeNormal)),
+        view,
+      ).toVar();
       const detail = relief({
         d,
-        footprint: pixelFootprint(radiiKm[0], normalize(toScene.mul(shapeNormal)), view).toVar(),
+        footprint,
         named,
         craters: levels,
         craterDensity: mix(0.8, 0.22, smoothPlains).toVar(),
@@ -140,7 +145,7 @@ export function createProceduralMercury(options: ProceduralMercuryOptions): {
       const albedo = max(
         measured
           .mul(detail.mottle.mul(0.16).add(1))
-          .add(rayBrightness(d, rays).mul(0.024))
+          .add(rayBrightness(d, footprint, rays).mul(0.024))
           .add(detail.fresh.mul(0.024)),
         0.03,
       );

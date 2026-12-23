@@ -62,7 +62,7 @@ import { AU_KM, EXPOSURE, physicalStarExposure } from '../core/photometry';
 import { fluxOfMagnitude, type StarField } from '../core/stars';
 import { hapkeNode } from './hapkeNode';
 import { createDisplacedBodyGeometry, packSurface } from './proceduralBody';
-import { LEAST_FACING, pixelFootprint, relief, towardsViewer } from './surfaceDetail';
+import { LEAST_FACING, pixelFootprint, relief, towardsViewer, weight } from './surfaceDetail';
 
 const PSF_SIGMA_CSS = 0.7;
 const QUAD_RADIUS_SIGMAS = 3;
@@ -151,13 +151,14 @@ function moonMaterial(
     const d = normalize(positionLocal).toVar();
     const view = normalize(cameraPosition.sub(positionWorld)).toVar();
     const shapeNormal = normalize(normalLocal).toVar();
+    const footprint = pixelFootprint(
+      look.meanRadiusKm,
+      normalize(toScene.mul(shapeNormal)),
+      view,
+    ).toVar();
     const detail = relief({
       d,
-      footprint: pixelFootprint(
-        look.meanRadiusKm,
-        normalize(toScene.mul(shapeNormal)),
-        view,
-      ).toVar(),
+      footprint,
       named: [],
       craters: look.craters,
       craterDensity: float(look.craterDensity),
@@ -169,11 +170,12 @@ function moonMaterial(
       // Phobos's grooves: near-parallel chains a few hundred metres wide, fading out towards the
       // trailing side, which has none.
       const across = vec3(0.34, 0.2, 0.92);
+      // 64 radians a radius is 10 grooves, 20 slopes.
       const phase = dot(d, across).mul(64).add(detail.mottle.mul(1.6));
       const present = smoothstep(-0.5, 0.3, d.y)
         .oneMinus()
         .mul(smoothstep(0, 0.35, detail.mottle.add(0.2)));
-      slope.addAssign(across.mul(sin(phase)).mul(present).mul(0.14));
+      slope.addAssign(across.mul(sin(phase)).mul(present).mul(weight(20, footprint)).mul(0.14));
     }
     const normal = towardsViewer(toScene.mul(normalize(shapeNormal.sub(slope))), view).toVar();
     const albedoMod = detail.mottle.mul(0.12).add(1).add(detail.fresh.mul(0.12));

@@ -24,5 +24,8 @@ Make every world look like itself, show more ground detail the closer the camera
 
 Everything below the maps’ resolution is generated and says so in each page’s About text.
 
+## Licence
+`src/core/fields/mars.ts` is adapted from Mars Express HRSC data. Credit for HRSC data: ESA/DLR/FU Berlin (CC BY-SA 3.0 IGO). That file is shared under the same licence, not the repository's MIT licence; the Mars page's About text carries the credit.
+
 ## Regenerating the fields
 The source maps are not in the repository. Decode them from git history (`e4ba70f~1:public/data/`) to one folder and run `node tools/harvest/fields.ts <folder>`; the file headers list the names it expects.

@@ -136,6 +136,7 @@ const ABOUT = [
   'Mars: the dark regions, dusty plains, polar ice, volcanoes and basins follow measured heights (Mars Global Surveyor) and colour (Mars Express), down to about 240 km. Valles Marineris’s canyons and the named craters stand at their catalogue places. Finer ground is generated, not measured: smaller craters and rough terrain appear as you come closer.',
   'Atmosphere & lighting: sunlit by our analytical J2000 ephemeris with Mallama & Hilton (2018) Hapke scattering and a thin dusty Martian atmospheric limb halo (warm butterscotch-amber on the day limb, subtle cool twilight near the terminator).',
   'Moons: Phobos and Deimos have their measured shapes and stand where they really are, always keeping the same face to Mars. Their small craters and Phobos’s grooves are generated. Earth and the Moon shine in Mars’s sky.',
+  'Mars’s colour and part of its relief are adapted from Mars Express HRSC data. Credit for HRSC data: ESA/DLR/FU Berlin (CC BY-SA 3.0 IGO).',
   'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
 ];
 

@@ -2,7 +2,8 @@
 import { clamp, dot, float, If, length, max, smoothstep, vec3 } from 'three/tsl';
 import { MARS_CHASMATA } from '../core/marsSurface';
 import { dirFromLonLatDeg } from '../core/lonLat';
-import { gradientNoise, type Vec3Node } from './proceduralNoise';
+import { gradientNoise, type FloatNode, type Vec3Node } from './proceduralNoise';
+import { weight } from './surfaceDetail';
 
 const DEG = Math.PI / 180;
 /** Walls about 45 km across, terraces and all, falling 7 km, half of it on steep scarps. */
@@ -23,7 +24,7 @@ const CHASMATA = MARS_CHASMATA.map(([lon0, lat0, lon1, lat1, halfWidth]) => ({
 const CENTRE = dirFromLonLatDeg(-67, -8);
 
 /** The walls' slope vector at `d`; zero away from them. Call inside a material's `Fn`. */
-export function chasmaWalls(at: Vec3Node): Vec3Node {
+export function chasmaWalls(at: Vec3Node, footprint: FloatNode): Vec3Node {
   const slope = vec3(0).toVar();
   If(dot(at, vec3(...CENTRE)).greaterThan(Math.cos(30 * DEG)), () => {
     const d = at.toVar();
@@ -56,7 +57,12 @@ export function chasmaWalls(at: Vec3Node): Vec3Node {
     const wall = smoothstep(-WALL_WIDTH, -WALL_WIDTH * 0.35, nearest).mul(
       smoothstep(-WALL_WIDTH * 0.35, WALL_WIDTH * 0.1, nearest).oneMinus(),
     );
-    slope.assign(outward.mul(wall).mul(WALL_SLOPE));
+    slope.assign(
+      outward
+        .mul(wall)
+        .mul(WALL_SLOPE)
+        .mul(weight(0.5 / WALL_WIDTH, footprint)),
+    );
   });
   return slope;
 }

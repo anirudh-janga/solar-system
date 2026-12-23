@@ -55,8 +55,11 @@ export function pixelFootprint(radiusKm: number, normal: Vec3Node, view: Vec3Nod
   return length(cameraPosition.sub(positionWorld)).div(perRadian.mul(slant).mul(radiusKm));
 }
 
-/** core/detail.ts detailWeight. */
-function weight(frequency: number, footprint: FloatNode): FloatNode {
+/**
+ * core/detail.ts detailWeight: 1 while features of this many cells per radius cover several pixels,
+ * falling to 0 before they alias.
+ */
+export function weight(frequency: number | FloatNode, footprint: FloatNode): FloatNode {
   return smoothstep(DETAIL_FADE[0], DETAIL_FADE[1], footprint.mul(frequency)).oneMinus();
 }
 
@@ -66,6 +69,9 @@ function weight(frequency: number, footprint: FloatNode): FloatNode {
  */
 const ROUGH_REFERENCE = 300;
 const ROUGH_GROWTH = 0.45;
+
+/** A crater's rim and wall take up about half its radius: the scale at which it starts to alias. */
+const RIM_CELLS = 0.6;
 
 /** How far noise pushes crater outlines out of round, as a share of the noise's own scale. */
 const OUT_OF_ROUND = 0.075;
@@ -188,7 +194,9 @@ export function relief(options: ReliefOptions): Relief {
         const index = int(slot.add(0.5)).toVar();
         const centre = centres.element(index).toVar();
         const shape = shapes.element(index);
-        const crater = craterAt(place, centre.xyz, centre.w, shape.x, shape.y).toVar();
+        const crater = craterAt(place, centre.xyz, centre.w, shape.x, shape.y)
+          .mul(weight(float(RIM_CELLS).div(centre.w), footprint))
+          .toVar();
         slope.addAssign(crater.xyz);
         undisturbed.mulAssign(crater.w.mul(0.8).oneMinus());
         next();
