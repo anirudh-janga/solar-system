@@ -7,6 +7,7 @@
 // - Lunar geocentric orbit: Meeus, Astronomical Algorithms (main ELP2000 terms).
 // - Body radii, GM, and rotational models: IAU/NAIF pck00011.tpc & gm_de440.tpc (harvested from
 //   the project's original ephemeris manifests).
+import { deimosState, moonRotation, phobosState } from './iauRotation';
 import type { MarsEpoch } from './mars';
 import type { MercuryEpoch } from './mercury';
 import type { Mat3Rows, MoonEpoch, Vec3 } from './moon';
@@ -281,30 +282,6 @@ function earthRotation(tdbSeconds: number): Mat3Rows {
   return poleAndMeridian(-0.641 * T, 90.0 - 0.557 * T, 190.147 + 360.9856235 * d);
 }
 
-/**
- * MOON_ME rotation: lunar north pole from IAU 2015 precession model, with +x (prime meridian)
- * locked toward Earth's mean direction so Earth always views the near side (longitude ~0°).
- */
-function moonRotation(tdbSeconds: number, earthDirFromMoonJ2000: Vec3): Mat3Rows {
-  const d = tdbSeconds / 86400;
-  const E1 = (125.045 - 0.0529921 * d) * DEG;
-  const raDeg = 269.9949 + 0.0031 * (d / 36525) - 3.8787 * Math.sin(E1);
-  const decDeg = 66.5392 + 0.013 * (d / 36525) + 1.5419 * Math.cos(E1);
-  const ra = raDeg * DEG;
-  const dec = decDeg * DEG;
-  const zAxis: Vec3 = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)];
-  // Project earthDirection onto lunar equator for +x (sub-Earth prime meridian)
-  const proj = dot3(earthDirFromMoonJ2000, zAxis);
-  const xRaw: Vec3 = [
-    earthDirFromMoonJ2000[0] - proj * zAxis[0],
-    earthDirFromMoonJ2000[1] - proj * zAxis[1],
-    earthDirFromMoonJ2000[2] - proj * zAxis[2],
-  ];
-  const xAxis = normWithLen(xRaw).dir;
-  const yAxis = normWithLen(cross3(zAxis, xAxis)).dir;
-  return [xAxis, yAxis, zAxis];
-}
-
 /** IAU_MARS rotation (IAU 2015 / pck00011.tpc). */
 function marsRotationAnalytical(tdbSeconds: number): Mat3Rows {
   const d = tdbSeconds / 86400;
@@ -340,7 +317,7 @@ export function computeMoonEpoch(utcMs: number, id = 'now'): MoonEpoch {
     sunDistanceKm: sunFromMoon.len,
     earthDirectionJ2000: earthFromMoon.dir,
     earthDistanceKm: earthFromMoon.len,
-    j2000ToBodyFixed: moonRotation(tdb, earthFromMoon.dir),
+    j2000ToBodyFixed: moonRotation(tdb),
     j2000ToEarthFixed: earthRotation(tdb),
     earthSunDistanceKm: earthSunDistKm,
   };
@@ -407,43 +384,14 @@ export interface AnalyticalMarsMoons {
   readonly moonOffsetJ2000Km: Vec3;
 }
 
-function marsMoonState(
-  tdbSeconds: number,
-  marsRot: Mat3Rows,
-  aKm: number,
-  periodDays: number,
-  phase0Rad: number,
-): { posJ2000Km: Vec3; j2000ToBody: Mat3Rows } {
-  const days = tdbSeconds / 86400;
-  // Circular equatorial orbit in Mars's equatorial plane (Phobos inc 1.09°, Deimos 0.93°).
-  // Use Mars's pole (row 2 of marsRot) and Mars's vernal node as orbital basis.
-  const zAxis = marsRot[2];
-  const node = normWithLen(cross3([0, 0, 1], zAxis)).dir;
-  const yOrb = normWithLen(cross3(zAxis, node)).dir;
-  const theta = phase0Rad + (TWO_PI * days) / periodDays;
-  const c = Math.cos(theta);
-  const s = Math.sin(theta);
-  const radial: Vec3 = [
-    c * node[0] + s * yOrb[0],
-    c * node[1] + s * yOrb[1],
-    c * node[2] + s * yOrb[2],
-  ];
-  const posJ2000Km: Vec3 = [radial[0] * aKm, radial[1] * aKm, radial[2] * aKm];
-  // Tidally locked: +x points towards Mars (-radial), +z along Mars north pole.
-  const xBody: Vec3 = [-radial[0], -radial[1], -radial[2]];
-  const yBody = normWithLen(cross3(zAxis, xBody)).dir;
-  return { posJ2000Km, j2000ToBody: [xBody, yBody, zAxis] };
-}
-
 export function computeMarsMoonsAt(tdbSeconds: number): AnalyticalMarsMoons {
-  const marsRot = marsRotationAnalytical(tdbSeconds);
-  const phobos = marsMoonState(tdbSeconds, marsRot, 9376, 0.31891023, 1.4);
-  const deimos = marsMoonState(tdbSeconds, marsRot, 23463.2, 1.2624407, 0.6);
+  const phobos = phobosState(tdbSeconds);
+  const deimos = deimosState(tdbSeconds);
   const moonOffsetJ2000Km = moonGeocentricJ2000Km(tdbSeconds);
   return {
-    phobosJ2000Km: phobos.posJ2000Km,
+    phobosJ2000Km: phobos.positionJ2000Km,
     j2000ToPhobos: phobos.j2000ToBody,
-    deimosJ2000Km: deimos.posJ2000Km,
+    deimosJ2000Km: deimos.positionJ2000Km,
     j2000ToDeimos: deimos.j2000ToBody,
     moonOffsetJ2000Km,
   };
