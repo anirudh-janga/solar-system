@@ -24,6 +24,7 @@ import {
   type Orbit,
 } from './core/orbit';
 import { OrbitFlight } from './scenes/orbitFlight';
+import { AdaptiveResolution } from './core/adaptiveResolution';
 import { physicalStarExposure, pixelSolidAngle } from './core/photometry';
 import { decideSupport, refusalMessages, type Refusal } from './core/support';
 import { METRE } from './core/units';
@@ -255,11 +256,17 @@ async function start(): Promise<void> {
   const scenePass = pass(scene, camera);
   const pipeline = new RenderPipeline(renderer, scenePass);
 
+  // Fewer pixels when frames run late. Not for captures, whose size is fixed, nor for software
+  // adapters, which are always late and are only used to measure.
+  const adaptive = captureId === null && !params.has('software') ? new AdaptiveResolution() : null;
+
   const resize = (): void => {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (width === 0 || height === 0) return;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO) * (adaptive?.scale ?? 1),
+    );
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -502,6 +509,8 @@ async function start(): Promise<void> {
       if (previous >= 0) overlay.frame(time, time - previous, performance.now() - start);
       clock[0] = time;
     }
+    // The resize itself waits for a task of its own, before the next frame.
+    if (adaptive?.frame(time) === true) setTimeout(resize, 0);
     stats.frames++;
   };
   await renderer.setAnimationLoop(frame);
