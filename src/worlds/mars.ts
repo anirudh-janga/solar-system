@@ -133,9 +133,9 @@ export async function createMarsStage(context: StageContext): Promise<Stage> {
 }
 
 const ABOUT = [
-  'Procedural Mars: 3D displaced oblate ellipsoid featuring the north–south hemispheric dichotomy, Tharsis volcanic rise (Olympus Mons, Ascraeus, Pavonis, Arsia, Alba, and Elysium Montes), Valles Marineris rift canyon, Hellas and Argyre impact basins, dark basaltic provinces (Syrtis Major, Acidalia, Meridiani), and polar ice caps.',
+  'Mars: the dark regions, dusty plains, polar ice, volcanoes and basins follow measured heights (Mars Global Surveyor) and colour (Mars Express), down to about 240 km. Valles Marineris’s canyons and the named craters stand at their catalogue places. Finer ground is generated, not measured: smaller craters and rough terrain appear as you come closer.',
   'Atmosphere & lighting: sunlit by our analytical J2000 ephemeris with Mallama & Hilton (2018) Hapke scattering and a thin dusty Martian atmospheric limb halo (warm butterscotch-amber on the day limb, subtle cool twilight near the terminator).',
-  'Moons: Phobos (with Stickney crater and surface grooves) and Deimos rendered as 3D displaced triaxial ellipsoids with Mars eclipse shadows and distant point-source fallback, plus Earth and the Moon in Mars’s sky.',
+  'Moons: Phobos and Deimos have their measured shapes and stand where they really are, always keeping the same face to Mars. Their small craters and Phobos’s grooves are generated. Earth and the Moon shine in Mars’s sky.',
   'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
 ];
 

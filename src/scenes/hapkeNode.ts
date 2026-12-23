@@ -6,7 +6,7 @@
 // every division that could meet zero at a grazing angle is floored, as in core/hapke.ts. No
 // derivatives are taken here.
 
-import { acos, clamp, exp, float, log, max, min, mix, pow, sin, sqrt, step, tan } from 'three/tsl';
+import { acos, clamp, exp, float, log, max, mix, sqrt, step } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
 import { HAPKE_ROUGHNESS_DEG } from '../core/hapke';
 
@@ -22,6 +22,8 @@ export interface HapkeNodes {
 }
 
 const TINY = 1e-6;
+/** Below this mean slope a surface is treated as smooth, degrees. */
+const SMOOTH_DEG = 0.05;
 
 function hapkeH(x: FloatNode, w: FloatNode): FloatNode {
   const xs = max(x, TINY);
@@ -34,6 +36,47 @@ function hapkeH(x: FloatNode, w: FloatNode): FloatNode {
       .mul(log(float(1).add(xs).div(xs))),
   );
   return float(1).div(float(1).sub(w.mul(xs).mul(inner)));
+}
+
+/** The smooth-surface law at effective cosines `mu0e` and `mue`, times the roughness shadowing `s`. */
+function scatter(
+  mu0e: FloatNode,
+  mue: FloatNode,
+  s: FloatNode,
+  cosG: FloatNode,
+  p: HapkeNodes,
+  porosityK: number,
+): FloatNode {
+  // Double Henyey-Greenstein and the shadow-hiding surge.
+  const b2 = p.b.mul(p.b);
+  const oneMinusB2 = float(1).sub(b2);
+  const backBase = float(1).sub(p.b.mul(2).mul(cosG)).add(b2);
+  const forwardBase = float(1).add(p.b.mul(2).mul(cosG)).add(b2);
+  const back = oneMinusB2.div(backBase.mul(sqrt(backBase)));
+  const forward = oneMinusB2.div(forwardBase.mul(sqrt(forwardBase)));
+  const phase = float(1).add(p.c).div(2).mul(back).add(float(1).sub(p.c).div(2).mul(forward));
+  const sinG = sqrt(max(float(1).sub(cosG.mul(cosG)), 0));
+  const tanHalfG = sinG.div(max(float(1).add(cosG), TINY));
+  const surge = float(1).add(p.bs0.div(float(1).add(tanHalfG.div(max(p.hs, TINY)))));
+
+  // Hapke's porosity factor K (core/hapke.ts). At 1, the Moon's and Mars's, no node is added,
+  // so their shaders are unchanged.
+  if (porosityK !== 1) {
+    const multipleK = hapkeH(mu0e.div(porosityK), p.w)
+      .mul(hapkeH(mue.div(porosityK), p.w))
+      .sub(1);
+    return p.w
+      .mul(porosityK / 4)
+      .mul(mu0e.div(mu0e.add(mue)))
+      .mul(phase.mul(surge).add(multipleK))
+      .mul(s);
+  }
+  const multiple = hapkeH(mu0e, p.w).mul(hapkeH(mue, p.w)).sub(1);
+  return p.w
+    .div(4)
+    .mul(mu0e.div(mu0e.add(mue)))
+    .mul(phase.mul(surge).add(multiple))
+    .mul(s);
 }
 
 /**
@@ -53,9 +96,12 @@ export function hapkeNode(
   const CHI = 1 / Math.sqrt(1 + Math.PI * TAN_T * TAN_T);
   // Clamped into the lit, visible range so nothing below is undefined; the caller's zero
   // handles the rest.
-  const mu0 = clamp(mu0In, TINY, 1);
-  const mu = clamp(muIn, TINY, 1);
-  const cosG = clamp(cosGIn, -1, 1);
+  const mu0 = clamp(mu0In, TINY, 1).toVar();
+  const mu = clamp(muIn, TINY, 1).toVar();
+  const cosG = clamp(cosGIn, -1, 1).toVar();
+  // The roughness correction is most of the work. At slopes this small it changes I/F by parts in a
+  // hundred million, and Mars's fitted law has no more than that.
+  if (thetaBarDeg < SMOOTH_DEG) return scatter(mu0, mu, float(1), cosG, p, porosityK);
 
   // cos ψ from the three cosines; 1 where either plane is undefined.
   const sinI = sqrt(max(float(1).sub(mu0.mul(mu0)), 0));
@@ -74,9 +120,15 @@ export function hapkeNode(
   const etaI = mu0.add(sinI.mul(TAN_T).mul(e2i.div(float(2).sub(e1i)))).mul(CHI);
   const etaE = mu.add(sinE.mul(TAN_T).mul(e2e.div(float(2).sub(e1e)))).mul(CHI);
   const psi = acos(cosPsi);
-  const sinHalfPsi = sin(psi.div(2));
-  const sinHalfPsi2 = sinHalfPsi.mul(sinHalfPsi);
-  const f = exp(tan(min(psi, Math.PI - TINY).div(2)).mul(-2));
+  // Half-angle identities in place of sin and tan of ψ/2: cos ψ is already known.
+  const sinHalfPsi2 = float(1).sub(cosPsi).div(2);
+  const f = exp(
+    sqrt(
+      float(1)
+        .sub(cosPsi)
+        .div(max(float(1).add(cosPsi), TINY * TINY)),
+    ).mul(-2),
+  );
   const psiOverPi = psi.div(Math.PI);
 
   // i <= e
@@ -117,32 +169,5 @@ export function hapkeNode(
   const mue = mix(mueB, mueA, caseA);
   const s = mix(sB, sA, caseA);
 
-  // Double Henyey-Greenstein and the shadow-hiding surge.
-  const b2 = p.b.mul(p.b);
-  const oneMinusB2 = float(1).sub(b2);
-  const back = oneMinusB2.div(pow(float(1).sub(p.b.mul(2).mul(cosG)).add(b2), 1.5));
-  const forward = oneMinusB2.div(pow(float(1).add(p.b.mul(2).mul(cosG)).add(b2), 1.5));
-  const phase = float(1).add(p.c).div(2).mul(back).add(float(1).sub(p.c).div(2).mul(forward));
-  const sinG = sqrt(max(float(1).sub(cosG.mul(cosG)), 0));
-  const tanHalfG = sinG.div(max(float(1).add(cosG), TINY));
-  const surge = float(1).add(p.bs0.div(float(1).add(tanHalfG.div(max(p.hs, TINY)))));
-
-  // Hapke's porosity factor K (core/hapke.ts). At 1, the Moon's and Mars's, no node is added,
-  // so their shaders are unchanged.
-  if (porosityK !== 1) {
-    const multipleK = hapkeH(mu0e.div(porosityK), p.w)
-      .mul(hapkeH(mue.div(porosityK), p.w))
-      .sub(1);
-    return p.w
-      .mul(porosityK / 4)
-      .mul(mu0e.div(mu0e.add(mue)))
-      .mul(phase.mul(surge).add(multipleK))
-      .mul(s);
-  }
-  const multiple = hapkeH(mu0e, p.w).mul(hapkeH(mue, p.w)).sub(1);
-  return p.w
-    .div(4)
-    .mul(mu0e.div(mu0e.add(mue)))
-    .mul(phase.mul(surge).add(multiple))
-    .mul(s);
+  return scatter(mu0e, mue, s, cosG, p, porosityK);
 }

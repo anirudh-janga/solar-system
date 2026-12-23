@@ -141,7 +141,7 @@ export async function createMercuryStage(context: StageContext): Promise<Stage> 
 }
 
 const ABOUT = [
-  'Procedural Mercury: 3D displaced heavily cratered crust featuring Caloris Planitia & surrounding Caloris Montes, antipodal chaotic terrain, Rembrandt & Beethoven basins, Borealis Planitia smooth volcanic plains, tectonic lobate scarps, dark Low-Reflectance Material (LRM) patches, and bright-rayed young craters (Debussy, Kuiper, Hokusai, Degas).',
+  'Mercury: plains, basins and bright and dark ground follow MESSENGER’s measured brightness and heights, down to about 190 km. The named craters stand at their catalogue places, with the ray systems of the youngest. Finer ground is generated, not measured: smaller craters and rough terrain appear as you come closer.',
   'Lighting & photometry: sunlit by our analytical J2000 ephemeris with MESSENGER-fitted Hapke scattering (Mallama & Hilton, 2018) and exposure scaled for Mercury’s intense inner-system sunlight.',
   'Sky neighbours: Venus, Earth, and the Moon placed analytically in Mercury’s sky at their true apparent magnitudes; Stars ×100,000 lifts them alongside the procedural Milky Way.',
   'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',

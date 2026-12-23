@@ -54,9 +54,6 @@ export const MERCURY_BODY = {
   bodyFixedFrame: 'IAU_MERCURY',
 } as const;
 
-export const PHOBOS_RADII_KM: Vec3 = [13.0, 11.4, 9.1];
-export const DEIMOS_RADII_KM: Vec3 = [7.8, 6.0, 5.1];
-
 /** Seconds of TDB past J2000.0 for a Unix UTC millisecond timestamp. */
 export function tdbSecondsFromUtcMs(utcMs: number): number {
   return (utcMs - J2000_UTC_MS) / 1000 + TT_MINUS_UTC_S;

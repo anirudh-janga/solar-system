@@ -1,10 +1,12 @@
 // Procedural Phobos & Deimos + analytical Earth & Moon sky points in Mars's sky (PROC-5).
-// Replaces static .bin.gz moon shapes and monthly binary tables with 3D displaced triaxial
-// ellipsoids (Stickney crater + grooves on Phobos, smooth cratered regolith on Deimos),
+// Their measured shapes (Willner et al., Thomas) are harmonic radius fields, so Stickney and every
+// other large feature is the real one; craters and grooves below that are generated, with
 // harvested Hapke scattering, Mars eclipse shadows, and distant point-source fallbacks.
 import {
   AdditiveBlending,
+  type BufferGeometry,
   Group,
+  Matrix3,
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
@@ -28,20 +30,24 @@ import {
   min,
   mix,
   normalize,
-  normalWorld,
+  normalLocal,
   positionGeometry,
   positionLocal,
   positionWorld,
   screenDPR,
   screenSize,
   sin,
+  smoothstep,
   step,
   uniform,
   varying,
   vec3,
   vec4,
 } from 'three/tsl';
-import { computeMarsMoonsAt, DEIMOS_RADII_KM, PHOBOS_RADII_KM } from '../core/ephemeris';
+import { craterLevels, type CraterLevel } from '../core/detail';
+import { computeMarsMoonsAt } from '../core/ephemeris';
+import { DEIMOS_RADIUS_KM, PHOBOS_RADIUS_KM } from '../core/fields/marsMoons';
+import { HarmonicField, type EncodedField } from '../core/harmonics';
 import type { MarsEpoch } from '../core/mars';
 import {
   DEIMOS_LAW,
@@ -53,16 +59,10 @@ import {
 } from '../core/marsMoons';
 import { j2000ToScene, type Mat3Rows, type Vec3 } from '../core/moon';
 import { AU_KM, EXPOSURE, physicalStarExposure } from '../core/photometry';
-import {
-  angularDistanceRad,
-  craterProfileCpu,
-  dirFromLonLatDeg,
-  fbm3Cpu,
-} from '../core/proceduralNoiseCpu';
 import { fluxOfMagnitude, type StarField } from '../core/stars';
 import { hapkeNode } from './hapkeNode';
-import { createDisplacedBodyGeometry } from './proceduralBody';
-import { craterField3D, fbm3D } from './proceduralNoise';
+import { createDisplacedBodyGeometry, packSurface } from './proceduralBody';
+import { LEAST_FACING, pixelFootprint, relief, towardsViewer } from './surfaceDetail';
 
 const PSF_SIGMA_CSS = 0.7;
 const QUAD_RADIUS_SIGMAS = 3;
@@ -70,34 +70,25 @@ const POINT_FROM_PX = 3;
 const POINT_FULL_PX = 1;
 const PHYSICAL_STAR_EXPOSURE_SR = physicalStarExposure(1);
 
-/** Stickney crater on Phobos (~49°W, 1°N, ~9 km diameter on an 11 km body). */
-const STICKNEY_DIR = dirFromLonLatDeg(-49, 1);
+/** The meshes: columns by rows. Phobos's measured shape is the finer. */
+const PHOBOS_MESH = [160, 80] as const;
+const DEIMOS_MESH = [96, 48] as const;
 
-function phobosHeightKm(dx: number, dy: number, dz: number): number {
-  const lumpy = fbm3Cpu(dx * 2.2 + 1.1, dy * 2.2 - 2.3, dz * 2.2 + 0.7, 4) * 1.15;
-  // Stickney mega-crater
-  const stickneyAng = angularDistanceRad(
-    dx,
-    dy,
-    dz,
-    STICKNEY_DIR[0],
-    STICKNEY_DIR[1],
-    STICKNEY_DIR[2],
-  );
-  const stickney = craterProfileCpu(stickneyAng / 0.52, false) * 2.1;
-  // Subtle linear surface grooves radiating from Stickney
-  const grooves = Math.sin(dy * 24 + dz * 14) * 0.14;
-  return lumpy + stickney + grooves;
-}
-
-function deimosHeightKm(dx: number, dy: number, dz: number): number {
-  const lumpy = fbm3Cpu(dx * 2.0 - 3.1, dy * 2.0 + 1.7, dz * 2.0 - 0.9, 4) * 0.75;
-  // Smooth dust-mantled craters (Voltaire & Swift)
-  const c1 = angularDistanceRad(dx, dy, dz, 0.85, 0.35, 0.38);
-  const c2 = angularDistanceRad(dx, dy, dz, -0.7, -0.5, 0.5);
-  return (
-    lumpy + craterProfileCpu(c1 / 0.36, false) * 0.45 + craterProfileCpu(c2 / 0.28, false) * 0.35
-  );
+/** Measured radii (core/fields/marsMoons.ts) as a displaced sphere. */
+function shapeGeometry(
+  field: EncodedField,
+  [columns, rows]: readonly [number, number],
+  meanRadiusKm: number,
+): BufferGeometry {
+  const heightKm = HarmonicField.decode(field)
+    .sampleGrid(columns, rows)
+    .map((radius) => radius - meanRadiusKm);
+  return createDisplacedBodyGeometry([meanRadiusKm, meanRadiusKm, meanRadiusKm], {
+    columns,
+    rows,
+    heightKm,
+    surface: packSurface(heightKm, heightKm, heightKm),
+  }).geometry;
 }
 
 function bodyToScene(j2000ToBody: Mat3Rows, positionScene: Vec3): Matrix4 {
@@ -119,13 +110,25 @@ export interface MarsShape {
   readonly poleScene: Vec3;
 }
 
+/** What sets one moon's surface apart from the other's. */
+interface MoonLook {
+  readonly meanRadiusKm: number;
+  readonly craters: readonly CraterLevel[];
+  readonly craterDensity: number;
+  readonly roughSlope: number;
+  readonly grooves: boolean;
+}
+
 function moonMaterial(
   law: MoonLaw,
   epoch: MarsEpoch,
   mars: MarsShape,
   sunScene: Vec3,
   tintRgb: Vec3,
+  matrix: Matrix4,
+  look: MoonLook,
 ): MeshBasicNodeMaterial {
+  const toScene = uniform(new Matrix3().setFromMatrix4(matrix));
   const sun = uniform(new Vector3(...sunScene));
   const pole = uniform(new Vector3(...mars.poleScene));
   const tint = uniform(new Vector3(...tintRgb));
@@ -145,22 +148,39 @@ function moonMaterial(
 
   const material = new MeshBasicNodeMaterial();
   material.colorNode = Fn(() => {
-    const d = normalize(positionLocal);
-    const regolith = fbm3D(d.mul(10.0), 3);
-    const microCrater = craterField3D(d, 7.5);
-    const albedoMod = clamp(
-      float(0.88).add(regolith.mul(0.24)).add(microCrater.mul(0.18)),
-      0.55,
-      1.3,
-    );
-
-    const normal = normalize(normalWorld);
-    const view = normalize(cameraPosition.sub(positionWorld));
+    const d = normalize(positionLocal).toVar();
+    const view = normalize(cameraPosition.sub(positionWorld)).toVar();
+    const shapeNormal = normalize(normalLocal).toVar();
+    const detail = relief({
+      d,
+      footprint: pixelFootprint(
+        look.meanRadiusKm,
+        normalize(toScene.mul(shapeNormal)),
+        view,
+      ).toVar(),
+      named: [],
+      craters: look.craters,
+      craterDensity: float(look.craterDensity),
+      roughness: [9, 23, 57],
+      roughSlope: float(look.roughSlope),
+    });
+    const slope = detail.slope.toVar();
+    if (look.grooves) {
+      // Phobos's grooves: near-parallel chains a few hundred metres wide, fading out towards the
+      // trailing side, which has none.
+      const across = vec3(0.34, 0.2, 0.92);
+      const phase = dot(d, across).mul(64).add(detail.mottle.mul(1.6));
+      const present = smoothstep(-0.5, 0.3, d.y)
+        .oneMinus()
+        .mul(smoothstep(0, 0.35, detail.mottle.add(0.2)));
+      slope.addAssign(across.mul(sin(phase)).mul(present).mul(0.14));
+    }
+    const normal = towardsViewer(toScene.mul(normalize(shapeNormal.sub(slope))), view).toVar();
+    const albedoMod = detail.mottle.mul(0.12).add(1).add(detail.fresh.mul(0.12));
     const mu0 = dot(normal, sun);
-    const mu = dot(normal, view);
+    const mu = max(dot(normal, view), LEAST_FACING);
     const iOverF = hapkeNode(mu0, mu, dot(sun, view), params, law.thetaBarDeg, law.porosityK)
       .mul(step(1e-6, mu0))
-      .mul(step(1e-6, mu))
       .mul(albedoMod);
 
     // Mars's eclipse shadow (branch-free disc-overlap lens)
@@ -285,11 +305,13 @@ export function createProceduralMarsMoons(
   const specs = [
     {
       name: 'Phobos',
-      radii: PHOBOS_RADII_KM,
       meanR: 11.1,
       albedo: 0.071,
-      segs: [64, 32] as const,
-      heightFn: phobosHeightKm,
+      field: PHOBOS_RADIUS_KM,
+      mesh: PHOBOS_MESH,
+      craterDensity: 0.75,
+      roughSlope: 0.07,
+      grooves: true,
       law: PHOBOS_LAW,
       posJ2000: at.phobosJ2000Km,
       rot: at.j2000ToPhobos,
@@ -297,11 +319,14 @@ export function createProceduralMarsMoons(
     },
     {
       name: 'Deimos',
-      radii: DEIMOS_RADII_KM,
       meanR: 6.2,
       albedo: 0.068,
-      segs: [48, 24] as const,
-      heightFn: deimosHeightKm,
+      field: DEIMOS_RADIUS_KM,
+      mesh: DEIMOS_MESH,
+      // Deimos's craters are half buried in regolith, so it looks far smoother.
+      craterDensity: 0.25,
+      roughSlope: 0.03,
+      grooves: false,
       law: DEIMOS_LAW,
       posJ2000: at.deimosJ2000Km,
       rot: at.j2000ToDeimos,
@@ -312,13 +337,20 @@ export function createProceduralMarsMoons(
   for (const spec of specs) {
     const positionScene = j2000ToScene(spec.posJ2000);
     const matrix = bodyToScene(spec.rot, positionScene);
-    const { geometry } = createDisplacedBodyGeometry(
-      spec.radii,
-      spec.segs[0],
-      spec.segs[1],
-      spec.heightFn,
-    );
-    const mesh = new Mesh(geometry, moonMaterial(spec.law, epoch, mars, sunScene, spec.tint));
+    const material = moonMaterial(spec.law, epoch, mars, sunScene, spec.tint, matrix, {
+      meanRadiusKm: spec.meanR,
+      // Bowls at every size: gravity is far too weak to flatten a floor.
+      craters: craterLevels({
+        radiusKm: spec.meanR,
+        largestKm: 2.6,
+        finestCellKm: 0.12,
+        complexKm: 1000,
+      }),
+      craterDensity: spec.craterDensity,
+      roughSlope: spec.roughSlope,
+      grooves: spec.grooves,
+    });
+    const mesh = new Mesh(shapeGeometry(spec.field, spec.mesh, spec.meanR), material);
     mesh.name = spec.name;
     mesh.matrixAutoUpdate = false;
     mesh.matrix.copy(matrix);

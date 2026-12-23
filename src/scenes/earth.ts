@@ -1,9 +1,18 @@
-// Procedural Earth in the Moon's sky (PROC-4): continents, oceans with solar specular glint,
-// polar ice caps, swirling cloud cover, and a Rayleigh blue atmospheric limb halo with warm
+// Earth in the Moon's sky: real coastlines and land brightness as harmonic fields evaluated per
+// vertex (core/earthSurface.ts), oceans with solar specular glint, polar ice, generated cloud cover, and a Rayleigh blue atmospheric limb halo with warm
 // sunset terminator. Works at every date/time with zero static satellite WebP textures.
-import { Group, Matrix4, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
+import {
+  BufferAttribute,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
+  SphereGeometry,
+  Vector3,
+} from 'three/webgpu';
 import {
   abs,
+  attribute,
   cameraPosition,
   dot,
   float,
@@ -20,10 +29,11 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { earthGrid } from '../core/earthSurface';
 import { j2000ToScene, type MoonEpoch, type Vec3 } from '../core/moon';
 import { displayValue } from '../core/photometry';
-import { createAtmosphereMesh } from './proceduralBody';
-import { fbm3D, fresnelRim, ridgedFbm3D } from './proceduralNoise';
+import { createAtmosphereMesh, packSurface } from './proceduralBody';
+import { fbm3D, fresnelRim, gradientNoise } from './proceduralNoise';
 
 /** Earth's radii from SPICE (pck00011.tpc BODY399_RADII), km. */
 export interface EarthBody {
@@ -36,6 +46,10 @@ export interface EarthBody {
  */
 export const EARTH_DISC_IOVERF: Vec3 = [0.070408, 0.081915, 0.094397];
 
+/** Fine enough for the land field's 2° detail; Earth is only ever small in the Moon's sky. */
+const COLUMNS = 256;
+const ROWS = 128;
+
 /**
  * Earth's ellipsoid, km, with geodetic latitude vertices in the IAU_EARTH-aligned local frame
  * (x = lon 0°, y = north pole, -z = lon 90°E) matching the rotation matrix below.
@@ -43,7 +57,7 @@ export const EARTH_DISC_IOVERF: Vec3 = [0.070408, 0.081915, 0.094397];
 function ellipsoid(radiiKm: Vec3): SphereGeometry {
   const [a, , c] = radiiKm;
   const e2 = 1 - (c * c) / (a * a);
-  const geometry = new SphereGeometry(1, 128, 64);
+  const geometry = new SphereGeometry(1, COLUMNS, ROWS);
   const position = geometry.getAttribute('position');
   const uvs = geometry.getAttribute('uv');
   for (let i = 0; i < position.count; i++) {
@@ -58,6 +72,11 @@ function ellipsoid(radiiKm: Vec3): SphereGeometry {
       -across * Math.sin(lon),
     );
   }
+  const grid = earthGrid(COLUMNS, ROWS);
+  geometry.setAttribute(
+    'surface',
+    new BufferAttribute(packSurface(grid.land, grid.brightness, grid.land), 3),
+  );
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
@@ -92,47 +111,42 @@ export function createEarth(epoch: MoonEpoch, body: EarthBody): Group {
     const view = normalize(cameraPosition.sub(positionWorld)).toVar('earthView');
     const ndl = dot(normal, sun).toVar('earthNdl');
 
-    // Continents & topography (seamless 3D FBM on unit sphere; y is north pole in local frame)
-    const warp = vec3(
-      fbm3D(d.mul(2.1).add(vec3(3.1, 1.4, -2.2)), 3),
-      fbm3D(d.mul(2.1).add(vec3(-4.2, 2.7, 1.8)), 3),
-      fbm3D(d.mul(2.1).add(vec3(1.5, -3.6, 4.1)), 3),
-    ).toVar('earthWarp');
-    const continent = fbm3D(d.mul(2.4).add(warp.mul(0.55)), 5).toVar('earthCont');
-    const mountains = ridgedFbm3D(d.mul(8.5).add(warp.mul(0.35)), 4).toVar('earthMtn');
-    const latAbs = abs(d.y).toVar('earthLat');
+    // Real coastlines, from the harmonic land field; noise supplies the coast's own raggedness.
+    const measured = attribute<'vec3'>('surface', 'vec3').toVar('earthMeasured');
+    const rough = fbm3D(d.mul(21), 3).sub(0.5).toVar('earthRough');
+    const land = measured.x.add(rough.mul(0.35)).toVar('earthLandField');
+    const landMask = smoothstep(0.44, 0.54, land).toVar('earthLand');
+    const shelfMask = smoothstep(0.2, 0.46, land).mul(landMask.oneMinus());
+    const latitude = d.y.toVar('earthLatitude');
 
-    // Sea level threshold (~70% ocean, ~30% land)
-    const landMask = smoothstep(0.515, 0.54, continent).toVar('earthLand');
-    const shelfMask = smoothstep(0.46, 0.52, continent).mul(float(1).sub(landMask));
-
-    // Ocean colours: deep pelagic sapphire + turquoise coastal shelves
-    const deepOcean = vec3(0.012, 0.042, 0.145);
-    const coastalOcean = vec3(0.025, 0.145, 0.235);
-    const oceanCol = mix(deepOcean, coastalOcean, shelfMask);
-
-    // Land biomes: tropical/temperate forest, subtropical arid desert, alpine rock/snow
-    const moisture = fbm3D(d.mul(4.5).add(vec3(-7.1, 3.2, 5.4)), 4);
-    const subtropicBand = smoothstep(0.12, 0.32, latAbs).mul(
-      float(1).sub(smoothstep(0.42, 0.62, latAbs)),
+    const oceanCol = mix(vec3(0.008, 0.026, 0.072), vec3(0.014, 0.06, 0.1), shelfMask);
+    // Forest is dark, savanna and steppe between, desert bright: Blue Marble's own brightness.
+    const bright = measured.y.add(rough.mul(0.08));
+    const landCol = mix(
+      mix(vec3(0.028, 0.055, 0.02), vec3(0.13, 0.115, 0.055), smoothstep(0.05, 0.16, bright)),
+      vec3(0.4, 0.29, 0.17),
+      smoothstep(0.15, 0.42, bright),
     );
-    const aridMask = smoothstep(0.38, 0.68, subtropicBand.mul(float(1.15).sub(moisture)));
-    const forestCol = mix(vec3(0.032, 0.105, 0.035), vec3(0.075, 0.145, 0.045), moisture);
-    const desertCol = vec3(0.36, 0.26, 0.15);
-    const alpineCol = vec3(0.32, 0.3, 0.28);
-    const landHeight = smoothstep(0.54, 0.82, continent).mul(mountains);
-    const landBase = mix(forestCol, desertCol, aridMask);
-    const landCol = mix(landBase, alpineCol, smoothstep(0.38, 0.72, landHeight));
+    // Snow and ice: bright land near the poles, and the floating Arctic pack.
+    const landIce = smoothstep(0.42, 0.6, bright).mul(smoothstep(0.8, 0.88, abs(latitude)));
+    const seaIce = smoothstep(0.955, 0.98, latitude.add(rough.mul(0.05)));
+    const iceMask = max(landIce, seaIce).toVar('earthIce');
+    const surfaceBase = mix(mix(oceanCol, landCol, landMask), vec3(0.7, 0.74, 0.78), iceMask);
 
-    // Polar ice caps (Antarctica + Arctic sea ice)
-    const iceEdge = float(0.82).add(warp.x.sub(0.5).mul(0.08));
-    const iceMask = smoothstep(iceEdge, iceEdge.add(0.06), latAbs).toVar('earthIce');
-    const surfaceBase = mix(mix(oceanCol, landCol, landMask), vec3(0.76, 0.8, 0.85), iceMask);
-
-    // Swirling procedural clouds (domain-warped FBM stretched slightly along latitude belts)
-    const cloudP = vec3(d.x.mul(3.8), d.y.mul(5.8), d.z.mul(3.8)).add(warp.mul(1.15));
-    const cloudNoise = fbm3D(cloudP, 5).toVar('earthCloud');
-    const cloudMask = smoothstep(0.49, 0.74, cloudNoise).toVar('earthCloudMask');
+    // Clouds: broken fields swirled by a slow warp, thickest along the equatorial rain belt and the
+    // two storm tracks near 55 degrees, thinnest over the subtropical deserts.
+    const swirl = vec3(
+      gradientNoise(d.mul(2.6).add(vec3(3.1, 1.4, -2.2))).w,
+      gradientNoise(d.mul(2.6).add(vec3(-4.2, 2.7, 1.8))).w,
+      gradientNoise(d.mul(2.6).add(vec3(1.5, -3.6, 4.1))).w,
+    );
+    const cloudNoise = fbm3D(vec3(d.x, d.y.mul(1.7), d.z).mul(4.2).add(swirl.mul(2.6)), 5);
+    const sinLat = abs(latitude);
+    const belts = smoothstep(0.02, 0.16, sinLat)
+      .oneMinus()
+      .mul(0.05)
+      .add(smoothstep(0.5, 0.8, sinLat).mul(0.075));
+    const cloudMask = smoothstep(0.47, 0.7, cloudNoise.add(belts)).toVar('earthCloudMask');
 
     // Solar specular glint over sunlit, ice-free oceans, attenuated by cloud cover (zero on night side)
     const hv = sun.add(view);
@@ -157,7 +171,7 @@ export function createEarth(epoch: MoonEpoch, body: EarthBody): Group {
     const combined = mix(litSurface, litClouds, cloudMask.mul(0.92));
 
     const rim = fresnelRim(normal, view, 3.0);
-    const airScatter = vec3(0.16, 0.38, 0.82)
+    const airScatter = vec3(0.12, 0.27, 0.55)
       .mul(rim)
       .mul(smoothstep(-0.15, 0.45, ndl))
       .mul(0.55);

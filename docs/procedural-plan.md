@@ -10,7 +10,7 @@
    - **Frame rate target:** Smooth 60–120 fps on Apple Silicon iPhone/iPad (A17 Pro / A18 / M2 / M4) Safari WebGPU.
    - **Zero per-frame JS allocations:** `npm run alloc` remains a hard gate across all worlds.
    - **Draw-call budget:** ≤ 2 draw calls per major planetary body (1 displaced body mesh + optional 1 atmosphere shell), 1 instanced draw call for the starfield. No 3D-tile streaming overhead.
-   - **Shader budget:** Branch-free 3D unit-sphere noise/crater evaluation in TSL (zero polar pinching, zero ±180° seams, zero WGSL derivative-in-branch bugs), bounded FBM octaves (4–6) to keep Apple TBDR fragment cost low, and `MAX_PIXEL_RATIO = 2`.
+   - **Shader budget:** 3D unit-sphere noise/crater evaluation in TSL, in levels skipped when too fine to see (zero polar pinching, zero ±180° seams, zero WGSL derivative-in-branch bugs), bounded FBM octaves (4–6) to keep Apple TBDR fragment cost low, and `MAX_PIXEL_RATIO = 2`.
    - **Bundle & startup budget:** Initial JS well under the 400 KB brotli budget (removing `3d-tiles-renderer` shrinks the bundle significantly); near-instant cold start with zero multi-MB network fetches.
 4. **Small, contained, reviewed PRs:** Every story lands in its own focused PR with an explicit code review and all top-level blocking findings resolved before merge.
 
@@ -38,3 +38,4 @@
 | [PROC-5](stories/PROC-5.md) | Procedural Mars, Atmosphere, Phobos & Deimos | Recreate Mars + dusty atmosphere + Phobos & Deimos procedurally; wire `/mars/` to zero static world data |
 | [PROC-6](stories/PROC-6.md) | Procedural Mercury & Neighbours | Recreate Mercury + analytical sky neighbours procedurally; wire `/mercury/` to zero static world data |
 | [PROC-7](stories/PROC-7.md) | Remove Static Assets, Update CI & Verify | Delete `public/data/`, legacy pipelines, `3d-tiles-renderer`; update CI, captures, docs; verify `check`, `alloc`, and visual renders |
+| [PROC-8](stories/PROC-8.md) | Real Maps, Detail by Height & Smooth Frames | Measured large-scale maps as spherical harmonics, detail levels by camera height, IAU moon rotation and orbits, adaptive resolution |

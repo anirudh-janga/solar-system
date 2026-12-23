@@ -54,8 +54,8 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
     radiusKm,
     shading: setup.shading,
     evenLight,
-    earthshineBoost,
     earthshine: {
+      boost: earthshineBoost,
       direction: j2000ToScene(epoch.earthDirectionJ2000),
       factor: EARTH_DISC_IOVERF.map((f) =>
         earthshineFactor(f, earthRadiusKm, epoch.earthDistanceKm),
@@ -129,9 +129,9 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
 }
 
 const ABOUT = [
-  'Procedural Moon: 3D displaced lunar terrain with real-coordinate nearside maria basins (Oceanus Procellarum, Imbrium, Serenitatis, Tranquillitatis, Crisium, Nectaris, Nubium, Humorum), far-side South Pole–Aitken basin, named complex craters, multi-scale GPU Voronoi cratering, bright ejecta rays, and micro-regolith normal perturbation.',
+  'The Moon: maria, highlands and basins follow Lunar Reconnaissance Orbiter’s measured brightness and heights, down to about 140 km. The named craters stand at their catalogue places and sizes, with Tycho’s, Copernicus’s and other young craters’ rays. Finer ground is generated, not measured: smaller craters and rough terrain appear as you come closer.',
   'Lighting & photometry: sunlit by our analytical J2000 ephemeris with Sato et al. (2014) Hapke scattering and earthshine reflected from Earth onto the lunar night side. Earthshine: boosted lifts Earth’s light on the night side by 13 stops so it reads beside the sunlit Moon.',
-  'Procedural Earth: continents, oceans with solar specular glint, polar ice caps, swirling procedural clouds, and a Rayleigh blue atmospheric limb halo with warm twilight scatter — generated live for any date.',
+  'Earth: real coastlines, deserts and ice, with generated clouds, sunlight glinting off the sea and a blue atmosphere, turned to face the right way for the date.',
   'Stars: deterministic procedural Milky Way and ~8,500 blackbody-coloured stars anchored by iconic bright constellations, rendered in a single instanced WebGPU draw call.',
   'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
 ];

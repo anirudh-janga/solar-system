@@ -4,6 +4,7 @@
 import {
   AdditiveBlending,
   BackSide,
+  BufferAttribute,
   BufferGeometry,
   Matrix4,
   Mesh,
@@ -51,58 +52,79 @@ export function bodyToSceneMatrix4(epoch: Pick<MoonEpoch, 'j2000ToBodyFixed'>): 
   );
 }
 
+export interface BodySurface {
+  readonly columns: number;
+  readonly rows: number;
+  /** Height above the ellipsoid, km, for every vertex (core/harmonics.ts sampleGrid's order). */
+  readonly heightKm: Float32Array;
+  /** Three more measured values per vertex, which materials read as `surfaceAttribute`. */
+  readonly surface: Float32Array;
+}
+
 export interface DisplacedBodyResult {
   readonly geometry: BufferGeometry;
   readonly minHeightKm: number;
   readonly maxHeightKm: number;
 }
 
+/** Interleave three per-vertex fields into a `surface` attribute. */
+export function packSurface(a: Float32Array, b: Float32Array, c: Float32Array): Float32Array {
+  const out = new Float32Array(a.length * 3);
+  for (let i = 0; i < a.length; i++) {
+    out[i * 3] = a[i] ?? 0;
+    out[i * 3 + 1] = b[i] ?? 0;
+    out[i * 3 + 2] = c[i] ?? 0;
+  }
+  return out;
+}
+
 /**
- * Build a 3D displaced sphere or triaxial ellipsoid in the body-fixed frame (+x lon 0°, +z north).
- * `heightKmFn(dx, dy, dz)` is evaluated on the 3D unit sphere so there is zero ±180° seam;
- * normals along the UV wrap meridian are welded so lighting across ±180° is completely seamless.
+ * Build a displaced sphere or triaxial ellipsoid in the body-fixed frame (+x lon 0°, +z north).
+ * Every vertex lies along its own planetocentric direction, at the ellipsoid's radius there plus
+ * its height, so features land at their catalogue coordinates on flattened worlds too. Normals are
+ * welded along the wrap meridian and at the poles, so lighting has no seam.
  */
-export function createDisplacedBodyGeometry(
-  radiiKm: Vec3,
-  widthSegments: number,
-  heightSegments: number,
-  heightKmFn: (dx: number, dy: number, dz: number) => number,
-): DisplacedBodyResult {
+export function createDisplacedBodyGeometry(radiiKm: Vec3, body: BodySurface): DisplacedBodyResult {
   const [rx, ry, rz] = radiiKm;
-  // SphereGeometry is Y-up; rotateX(+π/2) places north pole on +z (body-fixed convention).
-  const geometry = new SphereGeometry(1, widthSegments, heightSegments).rotateX(Math.PI / 2);
+  const { columns, rows, heightKm } = body;
+  const vertices = (columns + 1) * (rows + 1);
+  if (heightKm.length !== vertices || body.surface.length !== vertices * 3) {
+    throw new Error(`a ${columns} x ${rows} body needs ${vertices} vertices of data`);
+  }
+  // SphereGeometry is Y-up; rotateX(+π/2) puts its north pole on +z and its first column at −180°.
+  const geometry = new SphereGeometry(1, columns, rows).rotateX(Math.PI / 2);
+  geometry.deleteAttribute('uv');
   const pos = geometry.getAttribute('position');
   let minHeightKm = Infinity;
   let maxHeightKm = -Infinity;
 
-  for (let i = 0; i < pos.count; i++) {
-    const ux = pos.getX(i);
-    const uy = pos.getY(i);
-    const uz = pos.getZ(i);
-    const len = Math.hypot(ux, uy, uz) || 1;
-    const dx = ux / len;
-    const dy = uy / len;
-    const dz = uz / len;
-
-    const h = heightKmFn(dx, dy, dz);
-    if (h < minHeightKm) minHeightKm = h;
-    if (h > maxHeightKm) maxHeightKm = h;
-
-    // Base triaxial ellipsoid point + radial elevation offset
-    const bx = dx * rx;
-    const by = dy * ry;
-    const bz = dz * rz;
-    pos.setXYZ(i, bx + dx * h, by + dy * h, bz + dz * h);
+  for (let i = 0; i < vertices; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const h = heightKm[i] ?? 0;
+    minHeightKm = Math.min(minHeightKm, h);
+    maxHeightKm = Math.max(maxHeightKm, h);
+    const r = 1 / Math.hypot(x / rx, y / ry, z / rz) + h;
+    pos.setXYZ(i, x * r, y * r, z * r);
   }
   pos.needsUpdate = true;
+  geometry.setAttribute('surface', new BufferAttribute(body.surface, 3));
   geometry.computeVertexNormals();
+  weldNormals(geometry, columns, rows);
+  geometry.computeBoundingSphere();
 
-  // Weld vertex normals across the ±180° UV seam (column 0 and column `widthSegments`)
+  return { geometry, minHeightKm, maxHeightKm };
+}
+
+/** Average the normals of vertices that share a place: the wrap meridian and both poles. */
+function weldNormals(geometry: BufferGeometry, columns: number, rows: number): void {
+  // Weld vertex normals across the ±180° UV seam (column 0 and column `columns`)
   const norm = geometry.getAttribute('normal');
-  const stride = widthSegments + 1;
-  for (let row = 1; row < heightSegments; row++) {
+  const stride = columns + 1;
+  for (let row = 1; row < rows; row++) {
     const a = row * stride;
-    const b = row * stride + widthSegments;
+    const b = row * stride + columns;
     const nx = norm.getX(a) + norm.getX(b);
     const ny = norm.getY(a) + norm.getY(b);
     const nz = norm.getZ(a) + norm.getZ(b);
@@ -111,26 +133,23 @@ export function createDisplacedBodyGeometry(
     norm.setXYZ(b, nx / l, ny / l, nz / l);
   }
   // Average normals across all duplicated vertices at both poles to prevent pinwheel shading
-  for (const poleRow of [0, heightSegments]) {
+  for (const poleRow of [0, rows]) {
     let sx = 0;
     let sy = 0;
     let sz = 0;
-    for (let col = 0; col <= widthSegments; col++) {
+    for (let col = 0; col <= columns; col++) {
       const idx = poleRow * stride + col;
       sx += norm.getX(idx);
       sy += norm.getY(idx);
       sz += norm.getZ(idx);
     }
     const l = Math.hypot(sx, sy, sz) || 1;
-    for (let col = 0; col <= widthSegments; col++) {
+    for (let col = 0; col <= columns; col++) {
       const idx = poleRow * stride + col;
       norm.setXYZ(idx, sx / l, sy / l, sz / l);
     }
   }
   norm.needsUpdate = true;
-  geometry.computeBoundingSphere();
-
-  return { geometry, minHeightKm, maxHeightKm };
 }
 
 export interface AtmosphereOptions {
