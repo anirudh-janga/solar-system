@@ -36,9 +36,11 @@ const WAIT = 7;
 const HELD = 8;
 /** 1 while the last change was a step up still on trial. */
 const TRIAL = 9;
+/** Mean frame time when it last left full resolution. */
+const FULL = 10;
 
 export class AdaptiveResolution {
-  readonly #s = new Float64Array(10);
+  readonly #s = new Float64Array(11);
 
   constructor() {
     this.#s[PREVIOUS] = -1;
@@ -87,15 +89,18 @@ export class AdaptiveResolution {
         s[WAIT] = Math.min(MOST_PATIENCE, (s[WAIT] ?? PATIENCE) * 2);
       } else if ((s[BEFORE] ?? 0) > 0) {
         s[USELESS] = mean > (s[BEFORE] ?? 0) * (1 - HELPED) ? (s[USELESS] ?? 0) + 1 : 0;
-        if (s[USELESS] === 2) {
+        // Each step down is judged once, even the last, which no further step follows.
+        s[BEFORE] = 0;
+        // Vsync can hide what one step gained, so ask too whether all of them together did nothing.
+        if ((s[USELESS] ?? 0) >= 2 && mean > (s[FULL] ?? 0) * (1 - HELPED)) {
           s[USELESS] = 0;
-          s[BEFORE] = 0;
           s[HELD] = HOLD;
           s[STEP] = 0;
           return true;
         }
       }
       if (step >= RESOLUTION_STEPS.length - 1) return false;
+      if (step === 0) s[FULL] = mean;
       s[BEFORE] = mean;
       s[STEP] = step + 1;
       return true;

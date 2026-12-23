@@ -63,6 +63,25 @@ describe('AdaptiveResolution', () => {
     expect(run(adaptive, clock, 60, () => 1000 / 30)).toBe(0);
   });
 
+  it('stays low on a device too slow even for the lowest step', () => {
+    // Vsync rounds the last two steps to the same frame time, which must not read as no gain.
+    const vsync = 1000 / 60;
+    const slow = (scale: number): number => Math.ceil((90 * scale * scale) / vsync) * vsync;
+    const adaptive = new AdaptiveResolution();
+    const clock = { ms: 0 };
+    run(adaptive, clock, 15, slow);
+    expect(adaptive.scale).toBe(0.5);
+    expect(run(adaptive, clock, 120, slow)).toBe(0);
+  });
+
+  it('stays low when the load grows at the lowest step', () => {
+    const adaptive = new AdaptiveResolution();
+    const clock = { ms: 0 };
+    run(adaptive, clock, 15, gpu(90));
+    expect(run(adaptive, clock, 60, gpu(140))).toBe(0);
+    expect(adaptive.scale).toBe(0.5);
+  });
+
   it('ignores the gap a hidden tab leaves', () => {
     const adaptive = new AdaptiveResolution();
     const clock = { ms: 0 };
