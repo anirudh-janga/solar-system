@@ -152,29 +152,75 @@ function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): F
   return clamp(mask.mul(float(1).sub(islandBreak.mul(0.45))), 0, 1);
 }
 
-/** TSL realistic dusty feathered ejecta plumes (organic wispy streaks, never geometric spokes). */
-function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
-  const fineDust = smoothstep(0.32, 0.72, fbm3D(d.mul(14.0), 3));
+/**
+ * TSL ballistic lunar ejecta blankets and straight, feathery, patchy ray systems.
+ * Rays follow great-circle trajectories (unwarped azimuth) modulated by multi-scale
+ * 3D regolith dust and secondary-crater mottling, with bright excavated floors and
+ * brighter rims so fresh ray craters never read as dark-centred rings or wavy spokes.
+ */
+function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): FloatNode {
+  const fineSpeckle = fbm3D(d.mul(48.0).add(vec3(2.3, -4.1, 1.7)), 2);
+  const dustBreakup = smoothstep(
+    0.34,
+    0.66,
+    midFbm.mul(0.35).add(fineNoise.mul(0.4)).add(fineSpeckle.mul(0.25)),
+  );
+  const broadMottle = mix(float(0.36), float(1.0), dustBreakup);
+  const streakMottle = mix(float(0.14), float(1.0), dustBreakup);
+  const blanketWarp = midFbm.sub(0.5).mul(0.6).add(fineNoise.sub(0.5).mul(0.45)).add(1.0);
+  const surfaceGrain = fineSpeckle.mul(0.34).add(0.82);
+
   let rays: FloatNode = float(0);
   for (const c of MOON_RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = dot(d, centre);
     const chord = length(d.sub(centre));
-    const distance = chord.mul(detailNoise.sub(0.5).mul(0.6).add(1));
-    // Keep radial streaks outside the displaced rim, including where the
-    // warped blanket extends inward. The floor has no preferred azimuth.
-    const radial = smoothstep(c.angularRadiusRad, c.angularRadiusRad * 1.6, chord).mul(
-      float(1).sub(smoothstep(c.angularRadiusRad, c.rayAngularRadiusRad * 10, distance)),
-    );
-    const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
-    const warpedTan = normalize(tangent.add(warpVec.mul(0.18)));
-    const broadPlume = fbm3D(warpedTan.mul(8.5).add(centre.mul(7.0)), 3);
-    const plume = smoothstep(0.51, 0.68, broadPlume).mul(fineDust.mul(0.65).add(0.35)).mul(radial);
+    const r = c.angularRadiusRad;
+
+    // Bright excavated floor for fresh ray craters (slightly softer than the steep
+    // inner walls so the rim still reads cleanly at full phase without a dark hole).
+    const floorBright = float(1)
+      .sub(smoothstep(r * 0.72, r * 1.08, chord))
+      .mul(0.56)
+      .mul(surfaceGrain);
+
+    // Organic, hummocky continuous proximal ejecta blanket around the rim.
+    const blanketDist = chord.mul(blanketWarp);
     const blanket = float(1)
-      .sub(smoothstep(c.angularRadiusRad, c.angularRadiusRad * 2.6, distance))
-      .mul(smoothstep(c.angularRadiusRad * 0.55, c.angularRadiusRad, distance))
-      .mul(0.7);
-    rays = max(rays, max(plume.mul(0.85), blanket));
+      .sub(smoothstep(r * 0.85, r * 3.4, blanketDist))
+      .mul(smoothstep(r * 0.45, r * 1.02, chord))
+      .mul(0.72)
+      .mul(surfaceGrain);
+    const proximal = max(floorBright, blanket);
+
+    // Pure great-circle azimuth: ballistic ejecta travels straight, never snaking.
+    const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
+    const seed = centre.mul(7.3);
+
+    // Asymmetrical broad fan envelope: clumps rays into natural ejecta curtains
+    // and drives per-azimuth reach so prominent rays extend farther than weak ones.
+    const fanNoise = fbm3D(tangent.mul(2.4).add(seed), 3);
+    const fanEnvelope = smoothstep(0.4, 0.62, fanNoise);
+    const maxReach = float(c.rayAngularRadiusRad).mul(mix(float(4.5), float(14.5), fanEnvelope));
+
+    // Keep radial streaks outside the rim (no preferred azimuth on the floor),
+    // ramping seamlessly out of the continuous blanket with ballistic decay.
+    const outsideRim = smoothstep(r * 0.95, r * 1.75, chord);
+    const t = clamp(chord.sub(r).div(max(maxReach.sub(r), 1e-4)), 0, 1);
+    const radialDecay = float(1).sub(t);
+    const radial = outsideRim.mul(radialDecay).mul(radialDecay.sqrt());
+
+    // Layered straight ray structure: soft broad dusty plumes + patchy clumped streaks.
+    const broadPlume = smoothstep(0.42, 0.66, fanNoise).mul(broadMottle);
+    const fineStreaks = smoothstep(0.45, 0.68, fbm3D(tangent.mul(5.8).add(centre.mul(13.1)), 2))
+      .mul(fanEnvelope.mul(0.75).add(0.25))
+      .mul(streakMottle);
+    const plume = broadPlume.mul(0.52).add(fineStreaks.mul(0.48)).mul(radial).mul(0.84);
+
+    // Soft screen-blend so rays emerge seamlessly from the continuous blanket
+    // and overlapping systems (e.g. Kepler & Copernicus) blend like real dust.
+    const craterEjecta = proximal.add(plume).sub(proximal.mul(plume));
+    rays = rays.add(craterEjecta).sub(rays.mul(craterEjecta));
   }
   return clamp(rays, 0, 1);
 }
@@ -219,7 +265,6 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const midFbm = fbm3D(d.mul(9.5).add(vec3(-3.1, 2.4, -1.8)), 4);
     const fineNoise = fbm3D(d.mul(24.0), 3);
     const ridges = ridgedFbm3D(d.mul(7.5), 3);
-    const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
     let mare = tslMareMask(d, macroFbm.sub(0.5), midFbm.sub(0.5));
     // Suppress unrelated large impacts inside the catalogued structures.
     // Preserve the finest bands so crater floors still carry small impacts.
@@ -260,7 +305,7 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
       .add(macroFbm.sub(0.5).mul(0.009))
       .add(midFbm.sub(0.5).mul(0.007))
       .add(fineNoise.sub(0.5).mul(0.005));
-    const rays = tslEjectaRays(d, midFbm, warpVec);
+    const rays = tslEjectaRays(d, midFbm, fineNoise);
     // Excavated wall material remains visible at opposition when shadows vanish.
     // Break up the apron with the same small-scale rock field as the surface.
     const wall = interior.sub(floor).mul(clamp(dust.mul(2.2).add(0.6), 0.1, 1));
