@@ -36,6 +36,10 @@ describe('named lunar crater profiles', () => {
       (tychoLandmark?.diameterKm ?? 0) / (2 * MOON_REFERENCE_RADIUS_KM),
       12,
     );
+    expect(tycho?.outerRadiusCos).toBeCloseTo(
+      Math.cos((tycho?.angularRadiusRad ?? 0) * (tycho?.outerRadius ?? 0)),
+      12,
+    );
     expect(tycho?.angularRadiusRad).not.toBe(tycho?.rayAngularRadiusRad);
   });
 
@@ -65,6 +69,19 @@ describe('named lunar crater profiles', () => {
     );
     expect(clavius!.age).toBe('degraded');
     expect(moonCraterProfileKm(0, clavius!)).toBeGreaterThan(moonCraterProfileKm(0, tycho!));
+  });
+
+  it('peaks at the rim and remains continuous at every outer cutoff', () => {
+    for (const crater of [...MOON_NAMED_CRATERS, ...CLAVIUS_CHAIN]) {
+      const rimHeight = moonCraterProfileKm(1, crater);
+      expect(rimHeight).toBeGreaterThan(moonCraterProfileKm(0.999, crater));
+      expect(rimHeight).toBeGreaterThan(moonCraterProfileKm(1.001, crater));
+
+      const justInside = moonCraterProfileKm(crater.outerRadius - 1e-5, crater);
+      expect(Math.abs(justInside)).toBeLessThan(crater.depthKm * 1e-8);
+      expect(moonCraterProfileKm(crater.outerRadius, crater)).toBe(0);
+      expect(moonCraterProfileKm(crater.outerRadius + 1e-5, crater)).toBe(0);
+    }
   });
 
   it('places a curved chain of secondary craters inside Clavius', () => {
