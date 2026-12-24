@@ -17,11 +17,16 @@ import { maxTiltDeg } from './core/moon';
 import {
   orbitAlongView,
   orbitHeading,
+  MOON_SEEDED_ORBIT_MAX_HEIGHT_KM,
+  MOON_SEEDED_ORBIT_MIN_HEIGHT_KM,
+  moonOrbitMinimumHeightKm,
+  moonOrbitStartHeightKm,
   randomOrbit,
   seededRandom,
   sharpHeightKm,
   upAndNorth,
   type Orbit,
+  zoomHeightKm,
 } from './core/orbit';
 import { OrbitFlight } from './scenes/orbitFlight';
 import { physicalStarExposure, pixelSolidAngle } from './core/photometry';
@@ -78,7 +83,7 @@ const reliefOff = params.get('relief') === 'off';
 const ORBIT_MAX_PX_PER_SAMPLE = 3;
 /** Time factors the orbit's speed button cycles through; 1 is real speed. */
 const ORBIT_TIME_FACTORS = [1, 10, 100] as const;
-/** Orbit height change per pixel of wheel scroll, as a power of e: 500 px doubles it. */
+/** Moon and flight zoom scale altitude: 500 px doubles it. */
 const ORBIT_WHEEL_PER_PIXEL = Math.LN2 / 500;
 /**
  * Which world this page shows: `<html data-world="mars">` on /mars/, "mercury" on /mercury/, the Moon
@@ -280,7 +285,7 @@ async function start(): Promise<void> {
     if (orbitSeed !== null) seededOrbitFlight(stage, camera, canvas.height, orbitSeed);
     const orbitFrom = viewpoint.body?.orbitFrom ?? null;
     if (orbitFrom !== null) {
-      const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+      const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height);
       const orbit =
         minHeight === null ? null : orbitOverLandmark(stage, orbitFrom.landmark, minHeight);
       if (orbit !== null && stage.radiusKm !== null) {
@@ -313,6 +318,8 @@ async function start(): Promise<void> {
   }
 
   const controls = new OrbitControls(camera, canvas);
+  const moonWorldControls = world === 'moon' && stage.radiusKm !== null;
+  controls.enableZoom = !moonWorldControls;
   if (viewpoint.camera !== null) controls.target.set(...viewpoint.camera.target);
   /** Pitch applied after the controls aim at the target: identity unless a Moon view tilts. */
   let tilt = new Quaternion();
@@ -323,10 +330,9 @@ async function start(): Promise<void> {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, aspect);
     const distance = stage.radiusKm / Math.sin(Math.atan(FIT_FRACTION * tanHalf));
     if (!params.has('at')) camera.position.setLength(distance);
-    controls.minDistance = Math.max(
-      MIN_DISTANCE_RADII * stage.radiusKm,
-      stage.radiusKm + stage.highestPointKm + 25,
-    );
+    controls.minDistance = moonWorldControls
+      ? stage.radiusKm + moonOrbitMinimumHeightKm(stage.highestPointKm)
+      : Math.max(MIN_DISTANCE_RADII * stage.radiusKm, stage.radiusKm + stage.highestPointKm + 25);
     controls.maxDistance = MAX_DISTANCE_RADII * stage.radiusKm;
     // Orbiting stays centred on the world: panning would move the target off its centre.
     controls.enablePan = false;
@@ -346,12 +352,16 @@ async function start(): Promise<void> {
     return created;
   };
   // The Orbit button starts from your view (owner, 2026-09-29, docs/stories/SS-11f.md): over the
-  // point below the camera, flying towards the top of the screen, at the height the gestures left
-  // the camera (never below the lowest sharp one), and glides there.
+  // point below the camera, flying towards the top of the screen, preserving its heading. Moon
+  // views use 100 km unless already closer; Mars and Mercury keep the current height.
   const startFromView = (): OrbitFlight | null => {
-    const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+    const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height);
     if (minHeight === null || stage.radiusKm === null || stage.orbitInputs === null) return null;
-    const height = Math.max(camera.position.length() - stage.radiusKm, minHeight);
+    const currentHeight = camera.position.length() - stage.radiusKm;
+    const height =
+      world === 'moon'
+        ? moonOrbitStartHeightKm(currentHeight, minHeight)
+        : Math.max(currentHeight, minHeight);
     camera.updateMatrixWorld();
     const forward = camera.getWorldDirection(new Vector3());
     const screenUp = new Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
@@ -377,23 +387,33 @@ async function start(): Promise<void> {
     controls.enabled = true;
     controls.update();
   };
-  // While orbiting, pinch or scroll raises and lowers the orbit, between the lowest sharp height
+  // While orbiting, pinch or scroll raises and lowers the orbit, between the safe/sharp floor
   // and the controls' farthest distance. Gestures only: never in the frame loop.
   let onOrbitHeight: (() => void) | null = null;
   const zoomOrbit = (factor: number): void => {
-    const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height);
+    const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height);
     if (flight === null || minHeight === null || stage.radiusKm === null) return;
     const maxHeight = (MAX_DISTANCE_RADII - 1) * stage.radiusKm;
     const height = flight.describe().heightKm * factor;
     flight.setHeight(Math.min(Math.max(height, minHeight), maxHeight));
     onOrbitHeight?.();
   };
+  const zoomManualMoon = (factor: number): void => {
+    const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height);
+    if (!moonWorldControls || minHeight === null || stage.radiusKm === null) return;
+    const maxHeight = (MAX_DISTANCE_RADII - 1) * stage.radiusKm;
+    const currentHeight = camera.position.length() - stage.radiusKm;
+    const height = zoomHeightKm(currentHeight, factor, minHeight, maxHeight);
+    camera.position.setLength(stage.radiusKm + height);
+  };
   canvas.addEventListener(
     'wheel',
     (event) => {
-      if (flight === null) return;
+      if (flight === null && !moonWorldControls) return;
       event.preventDefault();
-      zoomOrbit(Math.exp(event.deltaY * ORBIT_WHEEL_PER_PIXEL));
+      const factor = Math.exp(event.deltaY * ORBIT_WHEEL_PER_PIXEL);
+      if (flight !== null) zoomOrbit(factor);
+      else zoomManualMoon(factor);
     },
     { passive: false },
   );
@@ -412,7 +432,10 @@ async function start(): Promise<void> {
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const after = spread();
     // Fingers apart: the orbit comes down; together: it goes up.
-    if (flight !== null && pinch.size === 2 && before > 0 && after > 0) zoomOrbit(before / after);
+    if (pinch.size === 2 && before > 0 && after > 0) {
+      if (flight !== null) zoomOrbit(before / after);
+      else if (moonWorldControls) zoomManualMoon(before / after);
+    }
   });
   const lift = (event: PointerEvent): void => {
     pinch.delete(event.pointerId);
@@ -431,11 +454,15 @@ async function start(): Promise<void> {
   if (stage.ui !== null) {
     const describeOrbit = (f: OrbitFlight): string => {
       const { heightKm, speedKmS } = f.describe();
-      const minHeight = sharpOrbitHeightKm(stage, camera, canvas.height) ?? 0;
+      const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height) ?? 0;
       const floor =
-        heightKm <= minHeight + 0.5
-          ? 'the lowest height the website\u2019s terrain stays sharp from on this screen'
-          : `pinch or scroll to change it; ${minHeight.toFixed(0)} km is the lowest the terrain stays sharp from`;
+        world === 'moon'
+          ? heightKm <= minHeight + 0.5
+            ? 'the lowest safe height: at least 25 km above reference and 10 km above the highest terrain'
+            : `pinch or scroll to change it; ${minHeight.toFixed(0)} km is the lowest safe height`
+          : heightKm <= minHeight + 0.5
+            ? 'the lowest height the website\u2019s terrain stays sharp from on this screen'
+            : `pinch or scroll to change it; ${minHeight.toFixed(0)} km is the lowest the terrain stays sharp from`;
       return `Orbiting ${heightKm.toFixed(0)} km up at ${speedKmS.toFixed(2)} km/s: ${floor}.`;
     };
     const ui = createControls(stage.ui, {
@@ -581,11 +608,9 @@ function createTilt(
 }
 
 /**
- * The lowest orbit height, km, for this stage and screen: where the nearest ground in view shows
- * each measured sample at most ORBIT_MAX_PX_PER_SAMPLE device pixels across. The sample is the
- * finest terrain the whole Moon has, or half the albedo map's texel, whichever is coarser:
- * brightness varies more gently than shape, so it is allowed twice the size on screen. null
- * without a Moon.
+ * The sharpness-based orbit floor, km, for this stage and screen: where the nearest ground in view
+ * shows each measured sample at most ORBIT_MAX_PX_PER_SAMPLE device pixels across. The sample is
+ * half the albedo map's texel or 0.5 km, whichever is coarser. null without orbit inputs.
  */
 function sharpOrbitHeightKm(
   stage: Stage,
@@ -600,9 +625,21 @@ function sharpOrbitHeightKm(
   return sharpHeightKm(radiusKm, sampleKm, fov / heightPx, fov, ORBIT_MAX_PX_PER_SAMPLE);
 }
 
+/** Moon flights also keep a fixed terrain-clearance floor; other worlds retain their sharpness floor. */
+function minimumOrbitHeightKm(
+  stage: Stage,
+  camera: PerspectiveCamera,
+  heightPx: number,
+): number | null {
+  if (world === 'moon') {
+    return stage.radiusKm === null ? null : moonOrbitMinimumHeightKm(stage.highestPointKm);
+  }
+  return sharpOrbitHeightKm(stage, camera, heightPx);
+}
+
 /**
- * The random orbit `?orbit=<seed>` and the captures fly (core/orbit.ts): 1 to 1.5 times the
- * lowest sharp height, starting over ground where the Sun is 8° to 35° up. null without a Moon.
+ * The random orbit `?orbit=<seed>` and the captures fly over ground where the Sun is 8° to 35° up.
+ * Moon seeds use 75–150 km; Mars and Mercury retain their sharp-height-based range.
  */
 function seededOrbitFlight(
   stage: Stage,
@@ -610,10 +647,21 @@ function seededOrbitFlight(
   heightPx: number,
   seed: number,
 ): OrbitFlight | null {
-  const minHeight = sharpOrbitHeightKm(stage, camera, heightPx);
+  const minHeight = minimumOrbitHeightKm(stage, camera, heightPx);
   if (minHeight === null || stage.orbitInputs === null || stage.radiusKm === null) return null;
   const { gmKm3PerS2, sun, earth } = stage.orbitInputs;
-  const orbit = randomOrbit(seededRandom(seed), stage.radiusKm, gmKm3PerS2, minHeight, sun);
+  const orbit =
+    world === 'moon'
+      ? randomOrbit(
+          seededRandom(seed),
+          stage.radiusKm,
+          gmKm3PerS2,
+          Math.max(minHeight, MOON_SEEDED_ORBIT_MIN_HEIGHT_KM),
+          sun,
+          [8, 35],
+          Math.max(minHeight, MOON_SEEDED_ORBIT_MAX_HEIGHT_KM),
+        )
+      : randomOrbit(seededRandom(seed), stage.radiusKm, gmKm3PerS2, minHeight, sun);
   return new OrbitFlight(camera, orbit, stage.radiusKm, false, earth);
 }
 
