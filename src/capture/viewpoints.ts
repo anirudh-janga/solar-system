@@ -871,11 +871,24 @@ export const viewpoints: readonly Viewpoint[] = [
       fovDeg: 40,
     },
   },
+  // Revisit the same patch under grazing light as the camera descends.
+  ...[500, 200, 100, 50, 25].map((height): Viewpoint => ({
+    ...SPACE,
+    id: `moon-highlands-${height}km`,
+    description: `Lunar highlands at first quarter from ${height} km. Check rim relief and continuity across the descent.`,
+    scene: 'moon',
+    body: {
+      ...MOON_SETUP,
+      epoch: 'first-quarter-2026-01',
+      vantage: { kind: 'over', lonDeg: 16, latDeg: -36 },
+      distanceKm: MOON_RADIUS_KM + height,
+    },
+  })),
   {
     ...SPACE,
     id: 'moon-albategnius-60km',
     description:
-      "Straight down on Albategnius from 60 km at first quarter, the closest view here: the crater's floor and central peak as LOLA 59 m polygons (docs/stories/SS-10.md). For eyes: small craters should be bowls lit from the east.",
+      'Straight down on Albategnius from 60 km at first quarter. Check the procedural floor, central peak and small bowls lit from the east.',
     scene: 'moon',
     body: {
       ...MOON_SETUP,
@@ -904,7 +917,7 @@ export const viewpoints: readonly Viewpoint[] = [
     ...SPACE,
     id: 'moon-albategnius-peak',
     description:
-      "Albategnius's central peak from 12 km south of it, 1.5 km above the 1737.4 km sphere (about 3 km above the crater floor), looking north, tilted 80°, at first quarter. The peak and the floor around it are SELENE Terrain Camera heights at 10 m vertex spacing (docs/stories/SS-10.md). For eyes.",
+      'Experimental view of the procedural Albategnius peak from 1.5 km above the reference sphere, below the interactive altitude limit.',
     scene: 'moon',
     body: {
       ...MOON_SETUP,
@@ -919,7 +932,7 @@ export const viewpoints: readonly Viewpoint[] = [
     ...SPACE,
     id: 'moon-theophilus-tilted',
     description:
-      'Theophilus (IAU Gazetteer: 26.2847 E, 11.4524 S, 98.6 km) from 25 km south of its centre, 2.2 km above the crater floor (2.5 km below the 1737.4 km sphere; the floor is 4.7 km below it in SLDEM2015), looking north across the crater, tilted 78°, at first quarter. On the website this is the global 2.7 km terrain; through `npm run local` it is SLDEM2015 and Kaguya down to 10 m (docs/stories/SS-10c.md). For eyes.',
+      'Experimental Theophilus view from 2.5 km below the reference sphere. May intersect the procedural floor.',
     scene: 'moon',
     body: {
       ...MOON_SETUP,
@@ -934,7 +947,7 @@ export const viewpoints: readonly Viewpoint[] = [
     ...SPACE,
     id: 'moon-orbit',
     description:
-      'Orbit mode (?orbit=7) at its start, first quarter: a random orbit at the lowest height the website\u2019s terrain stays sharp from for this 1024-pixel view, looking ahead with the horizon above the centre. For eyes.',
+      'Orbit mode (?orbit=7) at first quarter. Check the foreground relief and horizon profile.',
     scene: 'moon',
     body: { ...MOON_SETUP, epoch: 'first-quarter-2026-01', orbitSeed: 7 },
   },

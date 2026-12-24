@@ -27,6 +27,8 @@ const READY_TIMEOUT_MS = 120_000;
 const DEFAULT_SHOWCASE_IDS = [
   'app',
   'moon-quarter',
+  'moon-highlands-25km',
+  'moon-orbit',
   'moon-earth',
   'mars-app',
   'mars-phobos',
