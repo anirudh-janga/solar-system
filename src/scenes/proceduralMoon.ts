@@ -40,7 +40,8 @@ import {
 } from '../core/moonCraterProfiles';
 import { hapkeNode } from './hapkeNode';
 import { lunarRelief } from './lunarRelief';
-import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
+import { bodyToSceneMatrix4 } from './proceduralBody';
+import { createMoonTerrainGeometry } from './moonTerrainGeometry';
 import { fbm3D, ridgedFbm3D, type FloatNode, type Vec3Node } from './proceduralNoise';
 
 /** Sato et al. (2014) median lunar Hapke parameters harvested from public/data/moon/hapke.json. */
@@ -158,9 +159,12 @@ function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): 
   for (const c of MOON_RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = dot(d, centre);
-    const distance = length(d.sub(centre)).mul(detailNoise.sub(0.5).mul(0.6).add(1));
-    const radial = float(1).sub(
-      smoothstep(c.angularRadiusRad, c.rayAngularRadiusRad * 10, distance),
+    const chord = length(d.sub(centre));
+    const distance = chord.mul(detailNoise.sub(0.5).mul(0.6).add(1));
+    // Keep radial streaks outside the displaced rim, including where the
+    // warped blanket extends inward. The floor has no preferred azimuth.
+    const radial = smoothstep(c.angularRadiusRad, c.angularRadiusRad * 1.6, chord).mul(
+      float(1).sub(smoothstep(c.angularRadiusRad, c.rayAngularRadiusRad * 10, distance)),
     );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
     const warpedTan = normalize(tangent.add(warpVec.mul(0.18)));
@@ -184,12 +188,7 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
   readonly highestPointKm: number;
 } {
   const { epoch, radiusKm } = options;
-  const { geometry, maxHeightKm } = createDisplacedBodyGeometry(
-    [radiusKm, radiusKm, radiusKm],
-    192,
-    96,
-    moonHeightKm,
-  );
+  const { geometry, maxHeightKm } = createMoonTerrainGeometry(radiusKm, moonHeightKm);
 
   const bodyMatrix = bodyToSceneMatrix4(epoch);
   const bodyToSceneMat3 = uniform(new Matrix3().setFromMatrix4(bodyMatrix));
