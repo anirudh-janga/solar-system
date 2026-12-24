@@ -36,14 +36,14 @@ export interface Stage {
   readonly terrain: null;
   readonly terrainAvailable: null;
   /**
-   * What orbit mode needs: the world's GM, the Sun's direction (scene), the albedo's texel size,
-   * and Earth's centre (scene, km) for the earthrise tilt (docs/stories/SS-11e.md), where Earth
-   * is the world's neighbour.
+   * What orbit mode needs: the world's GM and the Sun's direction (scene), the optional albedo
+   * texel size for sharpness-based orbit floors, and Earth's centre (scene, km) for the earthrise
+   * tilt (docs/stories/SS-11e.md), where Earth is the world's neighbour.
    */
   readonly orbitInputs: {
     readonly gmKm3PerS2: number;
     readonly sun: readonly [number, number, number];
-    readonly albedoTexelKm: number | null;
+    readonly albedoTexelKm?: number | null;
     readonly earth: readonly [number, number, number] | null;
   } | null;
   /** Landmark labels (docs/stories/SS-15.md), and the landmarks with the body-to-scene rotation. */

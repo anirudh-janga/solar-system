@@ -121,6 +121,13 @@ async function main(): Promise<void> {
         : compareImages(a, b, { threshold: 0, maxDiffRatio: 0, maxMeanChannelDelta: 0 });
 
       writeFileSync(pngPath(capturesDir, viewpoint.id), first.png);
+      if (viewpoint.id === 'moon-highlands-25km') {
+        // This sunlit view contains only terrain. Require local contrast across
+        // the frame so a single sharp rim cannot hide a blurred landscape.
+        const contrast = medianTerrainContrast(a);
+        if (contrast < 1) throw new Error(`Missing lunar relief: median contrast ${contrast}`);
+        if (!identical) throw new Error('Lunar relief changed between identical views');
+      }
       const sidecar = {
         viewpoint: viewpoint.id,
         environment: {
@@ -152,6 +159,27 @@ async function main(): Promise<void> {
       server.httpServer.close((error) => (error ? reject(error) : resolve())),
     );
   }
+}
+
+/** Median of 64 patch means of absolute green-channel differences four pixels apart. */
+function medianTerrainContrast(image: PNG): number {
+  const { width, height, data } = image;
+  const size = Math.floor(Math.min(width, height) / 8);
+  const patches: number[] = [];
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      let delta = 0;
+      for (let y = row * size; y < (row + 1) * size; y++) {
+        for (let x = col * size; x < (col + 1) * size - 4; x++) {
+          const i = (y * width + x) * 4 + 1;
+          delta += Math.abs(data.readUInt8(i) - data.readUInt8(i + 16));
+        }
+      }
+      patches.push(delta / (size * (size - 4)));
+    }
+  }
+  patches.sort((a, b) => a - b);
+  return ((patches[31] ?? 0) + (patches[32] ?? 0)) / 2;
 }
 
 main().catch((error: unknown) => {
