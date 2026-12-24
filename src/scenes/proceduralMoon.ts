@@ -250,7 +250,11 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
       relief: craterRelief,
       dust,
     } = lunarRelief(d, baseNormal, mare, radiusKm);
-    const normal = normalize(bodyToSceneMat3.mul(local));
+    const view = normalize(cameraPosition.sub(positionWorld));
+    const slope = normalize(bodyToSceneMat3.mul(local));
+    // At grazing angles a bump can turn its normal away from the viewer.
+    // The displaced mesh already handles visibility; keep its visible side lit.
+    const normal = normalize(slope.add(view.mul(max(float(0.045).sub(dot(slope, view)), 0))));
 
     // Rich photographic lunar regolith albedo: mottled bright highlands, layered dark basalt flows
     const highlandAlbedo = float(0.047)
@@ -282,7 +286,6 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const tint = mix(mix(highlandTint, mareTint, mare), vec3(1.05, 1.04, 1.02), rays.mul(0.7));
 
     // Hapke scattering (Sato et al. 2014 median law)
-    const view = normalize(cameraPosition.sub(positionWorld));
     const mu0 = dot(normal, sun);
     const mu = dot(normal, view);
     const ratio = albedo.div(MOON_HAPKE.standard);
