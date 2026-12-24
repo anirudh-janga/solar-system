@@ -34,15 +34,9 @@ import {
   smoothstepCpu,
 } from '../core/proceduralNoiseCpu';
 import { hapkeNode } from './hapkeNode';
+import { lunarRelief } from './lunarRelief';
 import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
-import {
-  craterField3D,
-  fbm3D,
-  perturbBodyNormalTSL,
-  ridgedFbm3D,
-  type FloatNode,
-  type Vec3Node,
-} from './proceduralNoise';
+import { fbm3D, ridgedFbm3D, type FloatNode, type Vec3Node } from './proceduralNoise';
 
 /** Sato et al. (2014) median lunar Hapke parameters harvested from public/data/moon/hapke.json. */
 const MOON_HAPKE = {
@@ -251,49 +245,12 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
     const mare = tslMareMask(d, macroFbm.sub(0.5), midFbm.sub(0.5));
 
-    // Three orthogonally-rotated, domain-warped geological crater scales (large ancient + medium + fine)
-    // Domain warp makes crater rims subtly polygonal/slumped; orthogonal rotations prevent grid alignment
-    const dWarp = d.add(warpVec.mul(0.018));
-    const dRot1 = vec3(
-      dWarp.x.mul(0.8).sub(dWarp.y.mul(0.6)),
-      dWarp.x.mul(0.6).add(dWarp.y.mul(0.8)),
-      dWarp.z,
-    );
-    const dRot2 = vec3(
-      dWarp.x,
-      dWarp.y.mul(0.76).sub(dWarp.z.mul(0.65)),
-      dWarp.y.mul(0.65).add(dWarp.z.mul(0.76)),
-    );
-    const bigCraters = craterField3D(dWarp.add(vec3(-1.9, 3.2, 0.7)), 4.6);
-    const medCraters = craterField3D(dRot1.add(vec3(2.3, -1.7, 4.1)), 10.7);
-    const smallCraters = craterField3D(dRot2.add(vec3(4.1, -2.7, 1.3)), 23.5);
-    // Highlands are saturated with overlapping craters; maria have sparser post-flooding craters
-    const craterWeight = mix(float(1.0), float(0.28), mare);
-    const craterRelief = bigCraters
-      .mul(0.45)
-      .add(medCraters.mul(0.35))
-      .add(smallCraters.mul(0.2))
-      .mul(craterWeight);
-
-    // Balanced geological normal perturbation: interlocking highland ridges + rocky regolith + overlapping craters
-    const bumpBlend = mix(float(1.0), float(0.28), mare);
-    const perturbedBodyNormal = perturbBodyNormalTSL(
-      d,
-      baseNormal,
-      (p) => {
-        const pw = p.add(warpVec.mul(0.014));
-        const pr = vec3(pw.x.mul(0.8).sub(pw.y.mul(0.6)), pw.x.mul(0.6).add(pw.y.mul(0.8)), pw.z);
-        return craterField3D(pw.add(vec3(-1.9, 3.2, 0.7)), 5.2)
-          .mul(0.28)
-          .add(craterField3D(pr.add(vec3(2.3, -1.7, 4.1)), 11.3).mul(0.26))
-          .add(ridgedFbm3D(p.mul(8.0), 3).mul(0.26))
-          .add(fbm3D(p.mul(22.0), 3).mul(0.2));
-      },
-      0.0032,
-      0.0068,
-    );
-    const finalBodyNormal = normalize(mix(baseNormal, perturbedBodyNormal, bumpBlend));
-    const normal = normalize(bodyToSceneMat3.mul(finalBodyNormal));
+    const {
+      normal: local,
+      relief: craterRelief,
+      dust,
+    } = lunarRelief(d, baseNormal, mare, radiusKm);
+    const normal = normalize(bodyToSceneMat3.mul(local));
 
     // Rich photographic lunar regolith albedo: mottled bright highlands, layered dark basalt flows
     const highlandAlbedo = float(0.047)
@@ -308,8 +265,9 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const rays = tslEjectaRays(d, midFbm, warpVec);
     // Subtle excavated bright rims/ejecta without painting dark artificial rings onto craters
     const craterAlbedoMod = float(1.0)
-      .add(max(craterRelief, 0).mul(0.55))
-      .add(craterRelief.mul(0.14));
+      .add(max(craterRelief, 0).mul(1.15))
+      .add(craterRelief.mul(0.27))
+      .add(dust.mul(0.24));
     const albedo = clamp(
       mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.02)),
       0.011,
