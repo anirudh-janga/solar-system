@@ -34,7 +34,8 @@ import {
   smoothstepCpu,
 } from '../core/proceduralNoiseCpu';
 import { hapkeNode } from './hapkeNode';
-import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
+import { bodyToSceneMatrix4 } from './proceduralBody';
+import { createMoonTerrainGeometry } from './moonTerrainGeometry';
 import {
   craterField3D,
   fbm3D,
@@ -212,10 +213,18 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
   readonly highestPointKm: number;
 } {
   const { epoch, radiusKm } = options;
-  const { geometry, maxHeightKm } = createDisplacedBodyGeometry(
-    [radiusKm, radiusKm, radiusKm],
-    192,
-    96,
+  // The initial camera looks from Earth; centre the highest geometric detail on that sub-viewer
+  // point and grade ring spacing outward. Heights are cached once, never sampled in the frame loop.
+  const m = epoch.j2000ToBodyFixed;
+  const [earthX, earthY, earthZ] = epoch.earthDirectionJ2000;
+  const earthFacingBodyFixed: [number, number, number] = [
+    m[0][0] * earthX + m[0][1] * earthY + m[0][2] * earthZ,
+    m[1][0] * earthX + m[1][1] * earthY + m[1][2] * earthZ,
+    m[2][0] * earthX + m[2][1] * earthY + m[2][2] * earthZ,
+  ];
+  const { geometry, maxHeightKm } = createMoonTerrainGeometry(
+    radiusKm,
+    earthFacingBodyFixed,
     moonHeightKm,
   );
 
