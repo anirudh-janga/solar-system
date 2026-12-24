@@ -133,12 +133,15 @@ export interface ProceduralMoonOptions {
 /** TSL organic mare mask in [0, 1] with jagged fractured coastlines & basalt bays. */
 function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): FloatNode {
   let mask: FloatNode = float(0);
-  const edgeNoise = warpCoarse.mul(0.25).add(warpFine.mul(0.15));
+  const edgeNoise = warpCoarse
+    .mul(0.25)
+    .add(warpFine.mul(0.15))
+    .add(fbm3D(d.mul(37), 3).sub(0.5).mul(0.105));
   for (const m of MARIA_VECS) {
     const centre = vec3(m.dir[0], m.dir[1], m.dir[2]);
     const cosAng = dot(d, centre);
-    const cosInner = Math.cos(m.rad * 0.72);
-    const cosOuter = Math.cos(m.rad * 1.18);
+    const cosInner = Math.cos(m.rad * 0.81);
+    const cosOuter = Math.cos(m.rad * 1.09);
     // Scale angular coast displacement into cosine space at each shoreline.
     const w = smoothstep(cosOuter, cosInner, cosAng.add(edgeNoise.mul(Math.sin(m.rad))));
     mask = max(mask, w);
@@ -160,11 +163,12 @@ function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): 
       smoothstep(c.angularRadiusRad, c.rayAngularRadiusRad * 10, distance),
     );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
-    const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
-    const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(7.0)), 3);
-    const plume = smoothstep(0.48, 0.76, broadPlume).mul(fineDust).mul(radial);
+    const warpedTan = normalize(tangent.add(warpVec.mul(0.18)));
+    const broadPlume = fbm3D(warpedTan.mul(8.5).add(centre.mul(7.0)), 3);
+    const plume = smoothstep(0.51, 0.68, broadPlume).mul(fineDust.mul(0.65).add(0.35)).mul(radial);
     const blanket = float(1)
       .sub(smoothstep(c.angularRadiusRad, c.angularRadiusRad * 2.6, distance))
+      .mul(smoothstep(c.angularRadiusRad * 0.55, c.angularRadiusRad, distance))
       .mul(0.7);
     rays = max(rays, max(plume.mul(0.85), blanket));
   }
@@ -221,15 +225,18 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     // Suppress unrelated large impacts inside the catalogued structures.
     // Preserve the finest bands so crater floors still carry small impacts.
     let interior: FloatNode = float(0);
+    let floor: FloatNode = float(0);
     for (const c of MOON_NAMED_CRATERS) {
       const cosAngle = dot(d, vec3(...c.dir));
       const radius = c.angularRadiusRad;
+      const floorWeight = smoothstep(Math.cos(radius * 0.98), Math.cos(radius * 0.68), cosAngle);
+      floor = max(floor, floorWeight);
       interior = max(
         interior,
         smoothstep(Math.cos(radius * 1.45), Math.cos(radius * 0.95), cosAngle),
       );
       if (c.name === 'Plato' || c.name === 'Archimedes' || c.name === 'Tsiolkovskiy') {
-        mare = max(mare, smoothstep(Math.cos(radius * 0.88), Math.cos(radius * 0.65), cosAngle));
+        mare = max(mare, floorWeight);
       }
     }
 
@@ -255,13 +262,18 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
       .add(midFbm.sub(0.5).mul(0.007))
       .add(fineNoise.sub(0.5).mul(0.005));
     const rays = tslEjectaRays(d, midFbm, warpVec);
+    // Excavated wall material remains visible at opposition when shadows vanish.
+    // Break up the apron with the same small-scale rock field as the surface.
+    const wall = interior.sub(floor).mul(clamp(dust.mul(2.2).add(0.6), 0.1, 1));
     // Subtle excavated bright rims/ejecta without painting dark artificial rings onto craters
     const craterAlbedoMod = float(1.0)
       .add(max(craterRelief, 0).mul(1.15))
       .add(craterRelief.mul(0.27))
+      .add(wall.mul(0.32))
+      .sub(floor.mul(0.08))
       .add(dust.mul(0.24));
     const albedo = clamp(
-      mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.02)),
+      mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.032)),
       0.011,
       0.098,
     );
