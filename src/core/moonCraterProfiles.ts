@@ -2,7 +2,7 @@
 // from the compact IAU catalogue; morphology is intentionally lightweight and allocation-free
 // at evaluation time.
 import { MOON_LANDMARKS } from './landmarks';
-import { angularDistanceRad, dirFromLonLatDeg, smoothstepCpu } from './proceduralNoiseCpu';
+import { dirFromLonLatDeg, smoothstepCpu } from './proceduralNoiseCpu';
 
 export const MOON_REFERENCE_RADIUS_KM = 1737.4;
 
@@ -20,6 +20,7 @@ export interface MoonCraterProfile {
   readonly hasCentralPeak: boolean;
   readonly hasRays: boolean;
   readonly outerRadius: number;
+  readonly outerRadiusCos: number;
 }
 
 interface Morphology {
@@ -75,6 +76,7 @@ function profile(
   morphology: Morphology = { age: diameterKm > 100 ? 'degraded' : 'mature' },
 ): MoonCraterProfile {
   const angularRadiusRad = diameterKm / 2 / MOON_REFERENCE_RADIUS_KM;
+  const outerRadius = morphology.age === 'fresh' ? 1.42 : morphology.age === 'mature' ? 1.32 : 1.2;
   return {
     name,
     dir,
@@ -85,7 +87,8 @@ function profile(
     age: morphology.age,
     hasCentralPeak: morphology.peak ?? false,
     hasRays: morphology.rays ?? false,
-    outerRadius: morphology.age === 'fresh' ? 1.42 : morphology.age === 'mature' ? 1.32 : 1.2,
+    outerRadius,
+    outerRadiusCos: Math.cos(angularRadiusRad * outerRadius),
   };
 }
 
@@ -137,7 +140,10 @@ const CLAVIUS_SECONDARIES = [
   { name: 'Clavius K', diameterKm: 11, eastRad: 0.001, northRad: -0.034 },
 ] as const;
 
-/** A compact curved chain of named secondary craters on Clavius's floor. */
+/**
+ * A compact curved chain of secondary craters on Clavius's floor. Their local offsets and
+ * diameters are approximate synthetic placements, not measured IAU satellite-crater coordinates.
+ */
 export const CLAVIUS_CHAIN: readonly MoonCraterProfile[] = CLAVIUS_SECONDARIES.map((crater) =>
   profile(
     crater.name,
@@ -176,10 +182,13 @@ export function moonCraterProfileKm(r: number, crater: MoonCraterProfile): numbe
   }
 
   const rimWidth = degraded ? 0.12 : fresh ? 0.055 : 0.08;
-  const rim = 1 - smoothstepCpu(1 - rimWidth, 1 + rimWidth, r);
-  const outerRim = 1 - smoothstepCpu(1, crater.outerRadius, r);
+  const rim = smoothstepCpu(1 - rimWidth, 1, r) * (1 - smoothstepCpu(1, 1 + rimWidth, r));
+  const apronWidth = Math.min(0.055, (crater.outerRadius - 1) * 0.35);
+  const apronPeak = 1 + apronWidth;
+  const apron =
+    smoothstepCpu(1, apronPeak, r) * (1 - smoothstepCpu(apronPeak, crater.outerRadius, r));
   height += crater.depthKm * (fresh ? 0.2 : degraded ? 0.07 : 0.13) * rim;
-  height += crater.depthKm * (fresh ? 0.035 : 0.012) * outerRim;
+  height += crater.depthKm * (fresh ? 0.035 : 0.012) * apron;
 
   if (crater.hasCentralPeak) {
     const peak = 1 - smoothstepCpu(0.06, 0.19, r);
@@ -192,7 +201,9 @@ export function moonCraterProfileKm(r: number, crater: MoonCraterProfile): numbe
 export function moonNamedCraterHeightKm(dx: number, dy: number, dz: number): number {
   let height = 0;
   for (const crater of ALL_CRATERS) {
-    const angle = angularDistanceRad(dx, dy, dz, crater.dir[0], crater.dir[1], crater.dir[2]);
+    const cosAngle = dx * crater.dir[0] + dy * crater.dir[1] + dz * crater.dir[2];
+    if (cosAngle < crater.outerRadiusCos) continue;
+    const angle = Math.acos(Math.max(-1, Math.min(1, cosAngle)));
     const r = angle / crater.angularRadiusRad;
     if (r < crater.outerRadius) height += moonCraterProfileKm(r, crater);
   }
