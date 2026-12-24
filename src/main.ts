@@ -26,6 +26,7 @@ import {
   sharpHeightKm,
   upAndNorth,
   type Orbit,
+  zoomHeightKm,
 } from './core/orbit';
 import { OrbitFlight } from './scenes/orbitFlight';
 import { physicalStarExposure, pixelSolidAngle } from './core/photometry';
@@ -82,7 +83,7 @@ const reliefOff = params.get('relief') === 'off';
 const ORBIT_MAX_PX_PER_SAMPLE = 3;
 /** Time factors the orbit's speed button cycles through; 1 is real speed. */
 const ORBIT_TIME_FACTORS = [1, 10, 100] as const;
-/** Orbit height change per pixel of wheel scroll, as a power of e: 500 px doubles it. */
+/** Moon and flight zoom scale altitude: 500 px doubles it. */
 const ORBIT_WHEEL_PER_PIXEL = Math.LN2 / 500;
 /**
  * Which world this page shows: `<html data-world="mars">` on /mars/, "mercury" on /mercury/, the Moon
@@ -317,6 +318,8 @@ async function start(): Promise<void> {
   }
 
   const controls = new OrbitControls(camera, canvas);
+  const moonWorldControls = world === 'moon' && stage.radiusKm !== null;
+  controls.enableZoom = !moonWorldControls;
   if (viewpoint.camera !== null) controls.target.set(...viewpoint.camera.target);
   /** Pitch applied after the controls aim at the target: identity unless a Moon view tilts. */
   let tilt = new Quaternion();
@@ -327,10 +330,9 @@ async function start(): Promise<void> {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, aspect);
     const distance = stage.radiusKm / Math.sin(Math.atan(FIT_FRACTION * tanHalf));
     if (!params.has('at')) camera.position.setLength(distance);
-    controls.minDistance = Math.max(
-      MIN_DISTANCE_RADII * stage.radiusKm,
-      stage.radiusKm + stage.highestPointKm + 25,
-    );
+    controls.minDistance = moonWorldControls
+      ? stage.radiusKm + moonOrbitMinimumHeightKm(stage.highestPointKm)
+      : Math.max(MIN_DISTANCE_RADII * stage.radiusKm, stage.radiusKm + stage.highestPointKm + 25);
     controls.maxDistance = MAX_DISTANCE_RADII * stage.radiusKm;
     // Orbiting stays centred on the world: panning would move the target off its centre.
     controls.enablePan = false;
@@ -396,12 +398,22 @@ async function start(): Promise<void> {
     flight.setHeight(Math.min(Math.max(height, minHeight), maxHeight));
     onOrbitHeight?.();
   };
+  const zoomManualMoon = (factor: number): void => {
+    const minHeight = minimumOrbitHeightKm(stage, camera, canvas.height);
+    if (!moonWorldControls || minHeight === null || stage.radiusKm === null) return;
+    const maxHeight = (MAX_DISTANCE_RADII - 1) * stage.radiusKm;
+    const currentHeight = camera.position.length() - stage.radiusKm;
+    const height = zoomHeightKm(currentHeight, factor, minHeight, maxHeight);
+    camera.position.setLength(stage.radiusKm + height);
+  };
   canvas.addEventListener(
     'wheel',
     (event) => {
-      if (flight === null) return;
+      if (flight === null && !moonWorldControls) return;
       event.preventDefault();
-      zoomOrbit(Math.exp(event.deltaY * ORBIT_WHEEL_PER_PIXEL));
+      const factor = Math.exp(event.deltaY * ORBIT_WHEEL_PER_PIXEL);
+      if (flight !== null) zoomOrbit(factor);
+      else zoomManualMoon(factor);
     },
     { passive: false },
   );
@@ -420,7 +432,10 @@ async function start(): Promise<void> {
     pinch.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const after = spread();
     // Fingers apart: the orbit comes down; together: it goes up.
-    if (flight !== null && pinch.size === 2 && before > 0 && after > 0) zoomOrbit(before / after);
+    if (pinch.size === 2 && before > 0 && after > 0) {
+      if (flight !== null) zoomOrbit(before / after);
+      else if (moonWorldControls) zoomManualMoon(before / after);
+    }
   });
   const lift = (event: PointerEvent): void => {
     pinch.delete(event.pointerId);
@@ -619,8 +634,7 @@ function minimumOrbitHeightKm(
   if (world === 'moon') {
     return stage.radiusKm === null ? null : moonOrbitMinimumHeightKm(stage.highestPointKm);
   }
-  const sharpHeight = sharpOrbitHeightKm(stage, camera, heightPx);
-  return sharpHeight;
+  return sharpOrbitHeightKm(stage, camera, heightPx);
 }
 
 /**

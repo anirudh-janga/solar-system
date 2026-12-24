@@ -13,6 +13,7 @@ import {
   sharpHeightKm,
   upAndNorth,
   viewDepression,
+  zoomHeightKm,
   type Vec3,
 } from './orbit';
 
@@ -106,6 +107,12 @@ describe('Moon orbit controls', () => {
     expect(moonOrbitStartHeightKm(900, 25)).toBe(100);
     expect(moonOrbitStartHeightKm(60, 25)).toBe(60);
     expect(moonOrbitStartHeightKm(15, 25)).toBe(25);
+  });
+
+  it('scales manual zoom by altitude and clamps it to the safe interval', () => {
+    expect(zoomHeightKm(25, 1.15, 25, 1000)).toBeCloseTo(28.75, 12);
+    expect(zoomHeightKm(25, 0.85, 25, 1000)).toBe(25);
+    expect(zoomHeightKm(990, 1.15, 25, 1000)).toBe(1000);
   });
 });
 

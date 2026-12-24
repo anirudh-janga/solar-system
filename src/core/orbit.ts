@@ -1,5 +1,5 @@
-// Orbit mode (docs/stories/SS-11b.md): a real circular orbit around the Moon, at the lowest height
-// the shipped data stays sharp from, looking ahead along the track with the horizon in view.
+// Orbit mode (docs/stories/SS-11b.md): a real circular orbit around the Moon, above the terrain
+// safety floor, looking ahead along the track with the horizon in view.
 // Pure maths, no three.js.
 
 export type Vec3 = readonly [number, number, number];
@@ -32,6 +32,16 @@ export function moonOrbitMinimumHeightKm(highestPointKm: number): number {
 /** Keep a closer Moon view; from farther away, start the Orbit button flight at 100 km. */
 export function moonOrbitStartHeightKm(currentHeightKm: number, minimumHeightKm: number): number {
   return Math.max(minimumHeightKm, Math.min(currentHeightKm, MOON_ORBIT_DEFAULT_HEIGHT_KM));
+}
+
+/** Scale altitude itself, not the full radius, so Moon zoom remains gentle near the surface. */
+export function zoomHeightKm(
+  currentHeightKm: number,
+  factor: number,
+  minimumHeightKm: number,
+  maximumHeightKm: number,
+): number {
+  return Math.min(Math.max(currentHeightKm * factor, minimumHeightKm), maximumHeightKm);
 }
 
 /** How far the view's centre looks below the local horizontal, radians, for that framing. */
