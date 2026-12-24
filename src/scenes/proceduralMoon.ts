@@ -27,12 +27,12 @@ import { j2000ToScene, type MoonEpoch, type Vec3 } from '../core/moon';
 import { AU_KM, EXPOSURE, SUNLIT_FADE } from '../core/photometry';
 import {
   angularDistanceRad,
-  craterProfileCpu,
   dirFromLonLatDeg,
   fbm3Cpu,
   ridgedFbm3Cpu,
   smoothstepCpu,
 } from '../core/proceduralNoiseCpu';
+import { moonNamedCraterHeightKm, MOON_RAY_CRATERS } from '../core/moonCraterProfiles';
 import { hapkeNode } from './hapkeNode';
 import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
 import {
@@ -83,31 +83,6 @@ const MARIA_VECS = MARIA_BASINS.map(([lon, lat, rad, depth]) => ({
 /** South Pole–Aitken Basin (far side, deep ancient depression). */
 const SPA_DIR = dirFromLonLatDeg(180, -53);
 
-/** Iconic named craters: [lonDeg, latDeg, angularRadiusRad, depthKm, hasCentralPeak, hasRays]. */
-const HERO_CRATERS: readonly (readonly [number, number, number, number, boolean, boolean])[] = [
-  [-11.22, -43.3, 0.042, 4.6, true, true], // Tycho
-  [-20.08, 9.62, 0.046, 3.8, true, true], // Copernicus
-  [-38.01, 8.12, 0.024, 2.4, false, true], // Kepler
-  [-47.49, 23.73, 0.026, 3.0, false, true], // Aristarchus
-  [-14.73, -58.62, 0.082, 4.2, false, false], // Clavius
-  [4.01, -11.24, 0.052, 3.9, true, false], // Albategnius
-  [26.28, -11.45, 0.045, 4.1, true, false], // Theophilus
-  [-9.38, 51.62, 0.044, 2.6, false, false], // Plato
-  [-157.41, -4.19, 0.125, 4.8, false, false], // Korolev (far side)
-  [-128.66, 1.37, 0.15, 5.0, false, false], // Hertzsprung (far side)
-  [-151.48, -35.69, 0.14, 4.8, false, false], // Apollo (far side)
-];
-
-const HERO_CRATER_VECS = HERO_CRATERS.map(([lon, lat, rad, depth, peak, rays]) => ({
-  dir: dirFromLonLatDeg(lon, lat),
-  rad,
-  depth,
-  peak,
-  rays,
-}));
-
-const RAY_CRATERS = HERO_CRATER_VECS.filter((c) => c.rays);
-
 /** CPU lunar elevation in km above the 1737.4 km reference sphere (for 3D vertex displacement). */
 export function moonHeightKm(dx: number, dy: number, dz: number): number {
   // Organic domain warp for basin boundaries
@@ -134,15 +109,7 @@ export function moonHeightKm(dx: number, dy: number, dz: number): number {
   // Maria are much smoother than rugged highlands
   const terrain = (highland + ridges) * (1 - mareMask * 0.78);
 
-  // Hero named craters
-  let craterH = 0;
-  for (const c of HERO_CRATER_VECS) {
-    const ang = angularDistanceRad(dx, dy, dz, c.dir[0], c.dir[1], c.dir[2]);
-    const r = ang / c.rad;
-    if (r < 1.45) {
-      craterH += craterProfileCpu(r, c.peak) * c.depth;
-    }
-  }
+  const craterH = moonNamedCraterHeightKm(dx, dy, dz);
 
   return 1.2 + terrain - basinDepth - spaMask * 5.2 + craterH;
 }
@@ -180,13 +147,13 @@ function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): F
 function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): FloatNode {
   const fineDust = smoothstep(0.32, 0.72, fbm3D(d.mul(14.0), 3));
   let rays: FloatNode = float(0);
-  for (const c of RAY_CRATERS) {
+  for (const c of MOON_RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = clamp(dot(d, centre), -1, 1);
-    const rayReach = Math.cos(c.rad * 7.2);
+    const rayReach = Math.cos(c.rayAngularRadiusRad * 7.2);
     const radial = smoothstep(
       rayReach,
-      Math.cos(c.rad * 0.65),
+      Math.cos(c.rayAngularRadiusRad * 0.65),
       cosAng.add(detailNoise.sub(0.5).mul(0.06)),
     );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
@@ -194,8 +161,8 @@ function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): 
     const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(7.0)), 3);
     const plume = smoothstep(0.48, 0.76, broadPlume).mul(fineDust).mul(radial);
     const blanket = smoothstep(
-      Math.cos(c.rad * 2.1),
-      Math.cos(c.rad * 0.75),
+      Math.cos(c.rayAngularRadiusRad * 2.1),
+      Math.cos(c.rayAngularRadiusRad * 0.75),
       cosAng.add(detailNoise.sub(0.5).mul(0.025)),
     ).mul(0.52);
     rays = max(rays, max(plume.mul(0.42), blanket));
