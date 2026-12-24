@@ -42,7 +42,7 @@ import { hapkeNode } from './hapkeNode';
 import { lunarRelief } from './lunarRelief';
 import { bodyToSceneMatrix4 } from './proceduralBody';
 import { createMoonTerrainGeometry } from './moonTerrainGeometry';
-import { fbm3D, ridgedFbm3D, type FloatNode, type Vec3Node } from './proceduralNoise';
+import { fbm3D, hash33, ridgedFbm3D, type FloatNode, type Vec3Node } from './proceduralNoise';
 
 /** Sato et al. (2014) median lunar Hapke parameters harvested from public/data/moon/hapke.json. */
 const MOON_HAPKE = {
@@ -131,65 +131,155 @@ export interface ProceduralMoonOptions {
   readonly earthshineBoost?: UniformNode<'float', number>;
 }
 
+/** Per-crater visual tuning so Tycho, Copernicus, Kepler, and Aristarchus each match LRO/Earth imagery. */
+interface RayCraterStyle {
+  readonly floorBright: number;
+  readonly blanketScale: number;
+  readonly blanketStrength: number;
+  readonly reachMin: number;
+  readonly reachMax: number;
+  readonly plumeStrength: number;
+  readonly fiberWeight: number;
+}
+
+const DEFAULT_RAY_STYLE: RayCraterStyle = {
+  floorBright: 0.72,
+  blanketScale: 3.8,
+  blanketStrength: 0.76,
+  reachMin: 5.0,
+  reachMax: 15.0,
+  plumeStrength: 0.85,
+  fiberWeight: 0.55,
+};
+
+const RAY_CRATER_STYLES: Readonly<Record<string, RayCraterStyle>> = {
+  Tycho: {
+    floorBright: 0.78,
+    blanketScale: 4.8,
+    blanketStrength: 0.84,
+    reachMin: 9.0,
+    reachMax: 26.0,
+    plumeStrength: 0.96,
+    fiberWeight: 0.62,
+  },
+  Copernicus: {
+    floorBright: 0.78,
+    blanketScale: 5.2,
+    blanketStrength: 0.82,
+    reachMin: 5.5,
+    reachMax: 15.5,
+    plumeStrength: 0.88,
+    fiberWeight: 0.65,
+  },
+  Kepler: {
+    floorBright: 0.74,
+    blanketScale: 5.5,
+    blanketStrength: 0.74,
+    reachMin: 4.2,
+    reachMax: 10.5,
+    plumeStrength: 0.68,
+    fiberWeight: 0.45,
+  },
+  Aristarchus: {
+    floorBright: 0.96,
+    blanketScale: 3.4,
+    blanketStrength: 0.9,
+    reachMin: 2.8,
+    reachMax: 6.2,
+    plumeStrength: 0.56,
+    fiberWeight: 0.45,
+  },
+};
+
+/**
+ * Single-cell branch-free 3D bright fresh micro-crater field (zero loop, 1 hash33/band).
+ * Projects each cell's jittered centre onto the unit sphere so impacts sit cleanly on the
+ * lunar surface, producing the scattered pinpoint bright specks visible across both
+ * highlands and maria on the real full Moon.
+ */
+function tslFreshMicroCraters(d: Vec3Node): FloatNode {
+  const band = (scale: number, seed: Vec3Node, densityThreshold: number): FloatNode => {
+    const p = d.mul(scale).add(seed);
+    const cell = p.floor();
+    const jitter = hash33(cell);
+    const props = hash33(cell.add(vec3(19.3, 7.1, 31.7)));
+    const present = step(densityThreshold, props.x);
+    const spotDir = normalize(cell.add(jitter.mul(0.56).add(0.22)).sub(seed));
+    const rad = mix(float(0.055), float(0.17), props.y.mul(props.y));
+    const dist = length(d.sub(spotDir)).mul(scale);
+    const core = float(1).sub(smoothstep(rad.mul(0.22), rad, dist));
+    const halo = float(1)
+      .sub(smoothstep(rad.mul(0.45), rad.mul(2.1), dist))
+      .mul(0.32);
+    return present.mul(max(core, halo)).mul(props.z.mul(0.65).add(0.35));
+  };
+
+  const medium = band(58, vec3(3.1, -5.7, 2.4), 0.8);
+  const fine = band(145, vec3(-7.4, 4.2, -9.1), 0.74);
+  return clamp(medium.mul(0.85).add(fine.mul(0.75)), 0, 1);
+}
+
 /** TSL organic mare mask in [0, 1] with jagged fractured coastlines & basalt bays. */
 function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): FloatNode {
   let mask: FloatNode = float(0);
   const edgeNoise = warpCoarse
-    .mul(0.25)
-    .add(warpFine.mul(0.15))
-    .add(fbm3D(d.mul(37), 3).sub(0.5).mul(0.105));
+    .mul(0.28)
+    .add(warpFine.mul(0.17))
+    .add(fbm3D(d.mul(37), 3).sub(0.5).mul(0.115));
   for (const m of MARIA_VECS) {
     const centre = vec3(m.dir[0], m.dir[1], m.dir[2]);
     const cosAng = dot(d, centre);
-    const cosInner = Math.cos(m.rad * 0.81);
-    const cosOuter = Math.cos(m.rad * 1.09);
+    const cosInner = Math.cos(m.rad * 0.76);
+    const cosOuter = Math.cos(m.rad * 1.12);
     // Scale angular coast displacement into cosine space at each shoreline.
     const w = smoothstep(cosOuter, cosInner, cosAng.add(edgeNoise.mul(Math.sin(m.rad))));
     mask = max(mask, w);
   }
-  // Break up uniform mare interiors with faint highland islands & lava-flow shorelines
-  const islandBreak = smoothstep(0.68, 0.86, warpFine.add(0.5));
-  return clamp(mask.mul(float(1).sub(islandBreak.mul(0.45))), 0, 1);
+  // Break up uniform mare interiors with highland islands, shelves & lava-flow shorelines
+  const islandBreak = smoothstep(0.62, 0.84, warpFine.add(0.5));
+  const shelfBreak = smoothstep(0.58, 0.82, warpCoarse.add(0.5));
+  return clamp(mask.mul(float(1).sub(islandBreak.mul(0.45)).sub(shelfBreak.mul(0.16))), 0, 1);
 }
 
 /**
- * TSL ballistic lunar ejecta blankets and straight, feathery, patchy ray systems.
- * Rays follow great-circle trajectories (unwarped azimuth) modulated by multi-scale
- * 3D regolith dust and secondary-crater mottling, with bright excavated floors and
- * brighter rims so fresh ray craters never read as dark-centred rings or wavy spokes.
+ * TSL ballistic lunar ejecta blankets and straight, fibrous, chalky ray systems.
+ * Rays follow great-circle trajectories (unwarped azimuth) with three layered angular
+ * scales (misty halo, dense fine brush-stroke filaments, and long sweeping primary rays),
+ * modulated by multi-scale 3D regolith dust and secondary-crater speckle.
  */
 function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): FloatNode {
-  const fineSpeckle = fbm3D(d.mul(48.0).add(vec3(2.3, -4.1, 1.7)), 2);
+  const fineSpeckle = fbm3D(d.mul(52.0).add(vec3(2.3, -4.1, 1.7)), 2);
   const dustBreakup = smoothstep(
     0.34,
     0.66,
-    midFbm.mul(0.35).add(fineNoise.mul(0.4)).add(fineSpeckle.mul(0.25)),
+    midFbm.mul(0.32).add(fineNoise.mul(0.38)).add(fineSpeckle.mul(0.3)),
   );
-  const broadMottle = mix(float(0.36), float(1.0), dustBreakup);
-  const streakMottle = mix(float(0.14), float(1.0), dustBreakup);
-  const blanketWarp = midFbm.sub(0.5).mul(0.6).add(fineNoise.sub(0.5).mul(0.45)).add(1.0);
-  const surfaceGrain = fineSpeckle.mul(0.34).add(0.82);
+  const broadMottle = mix(float(0.34), float(1.0), dustBreakup);
+  const fiberMottle = mix(float(0.18), float(1.0), dustBreakup);
+  const blanketWarp = midFbm.sub(0.5).mul(0.65).add(fineNoise.sub(0.5).mul(0.5)).add(1.0);
+  const surfaceGrain = fineSpeckle.mul(0.36).add(0.8);
 
   let rays: FloatNode = float(0);
   for (const c of MOON_RAY_CRATERS) {
+    const style = RAY_CRATER_STYLES[c.name] ?? DEFAULT_RAY_STYLE;
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = dot(d, centre);
     const chord = length(d.sub(centre));
     const r = c.angularRadiusRad;
 
-    // Bright excavated floor for fresh ray craters (slightly softer than the steep
-    // inner walls so the rim still reads cleanly at full phase without a dark hole).
+    // Bright textured excavated interior for fresh ray craters (subtle rim highlight
+    // without a dark bullseye hole).
     const floorBright = float(1)
-      .sub(smoothstep(r * 0.72, r * 1.08, chord))
-      .mul(0.56)
+      .sub(smoothstep(r * 0.78, r * 1.12, chord))
+      .mul(style.floorBright)
       .mul(surfaceGrain);
 
-    // Organic, hummocky continuous proximal ejecta blanket around the rim.
+    // Wide, misty, irregular proximal ejecta apron around the rim.
     const blanketDist = chord.mul(blanketWarp);
     const blanket = float(1)
-      .sub(smoothstep(r * 0.85, r * 3.4, blanketDist))
-      .mul(smoothstep(r * 0.45, r * 1.02, chord))
-      .mul(0.72)
+      .sub(smoothstep(r * 0.8, r * style.blanketScale, blanketDist))
+      .mul(smoothstep(r * 0.4, r * 1.0, chord))
+      .mul(style.blanketStrength)
       .mul(surfaceGrain);
     const proximal = max(floorBright, blanket);
 
@@ -197,25 +287,37 @@ function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): Fl
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
     const seed = centre.mul(7.3);
 
-    // Asymmetrical broad fan envelope: clumps rays into natural ejecta curtains
-    // and drives per-azimuth reach so prominent rays extend farther than weak ones.
-    const fanNoise = fbm3D(tangent.mul(2.4).add(seed), 3);
-    const fanEnvelope = smoothstep(0.4, 0.62, fanNoise);
-    const maxReach = float(c.rayAngularRadiusRad).mul(mix(float(4.5), float(14.5), fanEnvelope));
+    // Broad asymmetrical fan envelope + long sweeping primary rays.
+    const fanNoise = fbm3D(tangent.mul(2.3).add(seed), 2);
+    const fanEnvelope = smoothstep(0.38, 0.62, fanNoise);
+    const majorRayNoise = fbm3D(tangent.mul(4.6).add(centre.mul(-9.7)), 2);
+    const majorRays = smoothstep(0.48, 0.66, majorRayNoise);
+    const reachFactor = max(fanEnvelope, majorRays);
+    const maxReach = float(c.rayAngularRadiusRad).mul(
+      mix(float(style.reachMin), float(style.reachMax), reachFactor),
+    );
 
     // Keep radial streaks outside the rim (no preferred azimuth on the floor),
     // ramping seamlessly out of the continuous blanket with ballistic decay.
-    const outsideRim = smoothstep(r * 0.95, r * 1.75, chord);
+    const outsideRim = smoothstep(r * 0.92, r * 1.7, chord);
     const t = clamp(chord.sub(r).div(max(maxReach.sub(r), 1e-4)), 0, 1);
     const radialDecay = float(1).sub(t);
     const radial = outsideRim.mul(radialDecay).mul(radialDecay.sqrt());
 
-    // Layered straight ray structure: soft broad dusty plumes + patchy clumped streaks.
-    const broadPlume = smoothstep(0.42, 0.66, fanNoise).mul(broadMottle);
-    const fineStreaks = smoothstep(0.45, 0.68, fbm3D(tangent.mul(5.8).add(centre.mul(13.1)), 2))
-      .mul(fanEnvelope.mul(0.75).add(0.25))
-      .mul(streakMottle);
-    const plume = broadPlume.mul(0.52).add(fineStreaks.mul(0.48)).mul(radial).mul(0.84);
+    // Dense high-frequency fibrous brush-stroke filaments (dozens of fine overlapping
+    // chalky threads like real Copernicus and Tycho, not a few wide beams).
+    const fibers = smoothstep(0.42, 0.67, fbm3D(tangent.mul(14.5).add(centre.mul(13.1)), 2))
+      .mul(fanEnvelope.mul(0.65).add(0.35))
+      .mul(fiberMottle);
+    const broadPlume = max(smoothstep(0.4, 0.66, fanNoise).mul(0.55), majorRays.mul(0.85)).mul(
+      broadMottle,
+    );
+
+    const plume = broadPlume
+      .mul(1 - style.fiberWeight)
+      .add(fibers.mul(style.fiberWeight))
+      .mul(radial)
+      .mul(style.plumeStrength);
 
     // Soft screen-blend so rays emerge seamlessly from the continuous blanket
     // and overlapping systems (e.g. Kepler & Copernicus) blend like real dust.
@@ -296,30 +398,38 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const normal = normalize(slope.add(view.mul(max(float(0.045).sub(dot(slope, view)), 0))));
 
     // Rich photographic lunar regolith albedo: mottled bright highlands, layered dark basalt flows
+    const regolithGrain = fbm3D(d.mul(82.0), 2).sub(0.5);
     const highlandAlbedo = float(0.047)
-      .add(macroFbm.sub(0.5).mul(0.019))
-      .add(midFbm.sub(0.5).mul(0.014))
-      .add(fineNoise.sub(0.5).mul(0.01))
-      .add(ridges.sub(0.5).mul(0.011));
-    const mareAlbedo = float(0.018)
-      .add(macroFbm.sub(0.5).mul(0.009))
-      .add(midFbm.sub(0.5).mul(0.007))
-      .add(fineNoise.sub(0.5).mul(0.005));
+      .add(macroFbm.sub(0.5).mul(0.02))
+      .add(midFbm.sub(0.5).mul(0.016))
+      .add(fineNoise.sub(0.5).mul(0.014))
+      .add(regolithGrain.mul(0.014))
+      .add(ridges.sub(0.5).mul(0.012));
+    const mareAlbedo = float(0.0175)
+      .add(macroFbm.sub(0.5).mul(0.011))
+      .add(midFbm.sub(0.5).mul(0.009))
+      .add(fineNoise.sub(0.5).mul(0.007))
+      .add(regolithGrain.mul(0.007));
     const rays = tslEjectaRays(d, midFbm, fineNoise);
+    const microCraters = tslFreshMicroCraters(d);
+    const microBright = microCraters.mul(mix(float(0.026), float(0.016), mare));
     // Excavated wall material remains visible at opposition when shadows vanish.
     // Break up the apron with the same small-scale rock field as the surface.
     const wall = interior.sub(floor).mul(clamp(dust.mul(2.2).add(0.6), 0.1, 1));
-    // Subtle excavated bright rims/ejecta without painting dark artificial rings onto craters
+    // Subtle excavated bright rims/ejecta without painting chalk O-rings onto craters
     const craterAlbedoMod = float(1.0)
-      .add(max(craterRelief, 0).mul(1.15))
-      .add(craterRelief.mul(0.27))
-      .add(wall.mul(0.32))
-      .sub(floor.mul(0.08))
-      .add(dust.mul(0.24));
+      .add(max(craterRelief, 0).mul(0.45))
+      .add(craterRelief.mul(0.24))
+      .add(wall.mul(0.26))
+      .sub(floor.mul(0.06))
+      .add(dust.mul(0.32));
     const albedo = clamp(
-      mix(highlandAlbedo, mareAlbedo, mare).mul(craterAlbedoMod).add(rays.mul(0.032)),
+      mix(highlandAlbedo, mareAlbedo, mare)
+        .mul(craterAlbedoMod)
+        .add(rays.mul(0.036))
+        .add(microBright),
       0.011,
-      0.098,
+      0.105,
     );
 
     // Realistic yet visually crisp lunar mineral hues (LRO WAC 643/566/415 nm character)
