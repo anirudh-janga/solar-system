@@ -1,133 +1,102 @@
-// Camera-centred, radially graded lunar surface geometry. Every ring shares its vertices with
-// its neighbours, so the single indexed mesh has no patch boundaries or cracks.
-import { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute } from 'three/webgpu';
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
+import { CLAVIUS_CHAIN, MOON_NAMED_CRATERS } from '../core/moonCraterProfiles';
 
-type HeightKmFn = (dx: number, dy: number, dz: number) => number;
-
-const AZIMUTH_SEGMENTS = 192;
-const RADIAL_BANDS = [
-  [2, 0.05],
-  [20, 0.2],
-  [90, 1],
-  [180, 2.5],
-] as const;
-
-export interface MoonTerrainGeometryResult {
-  readonly geometry: BufferGeometry;
-  readonly maxHeightKm: number;
+// Adapt once to the physical features in the displacement function. The
+// fragment shader handles camera-dependent detail on the resulting surface.
+const craters = [...MOON_NAMED_CRATERS, ...CLAVIUS_CHAIN];
+function at<T>(items: readonly T[], index: number): T {
+  const value = items[index];
+  if (value === undefined) throw new RangeError(`Missing lunar mesh element ${index}`);
+  return value;
 }
+const edgeKey = (a: number, b: number) => Math.min(a, b) * 2 ** 24 + Math.max(a, b);
 
-/** Build a fixed, camera-centred sphere grid with cached procedural elevations. */
 export function createMoonTerrainGeometry(
   radiusKm: number,
-  focusDirection: readonly [number, number, number],
-  heightKmFn: HeightKmFn,
-): MoonTerrainGeometryResult {
-  const focusLength = Math.hypot(focusDirection[0], focusDirection[1], focusDirection[2]) || 1;
-  const cx = focusDirection[0] / focusLength;
-  const cy = focusDirection[1] / focusLength;
-  const cz = focusDirection[2] / focusLength;
-
-  // Use lunar north as the tangent reference except near a pole, where +y avoids degeneracy.
-  const upX = 0;
-  const upY = Math.abs(cz) > 0.99 ? 1 : 0;
-  const upZ = Math.abs(cz) > 0.99 ? 0 : 1;
-  let ex = upY * cz - upZ * cy;
-  let ey = upZ * cx - upX * cz;
-  let ez = upX * cy - upY * cx;
-  const eastLength = Math.hypot(ex, ey, ez) || 1;
-  ex /= eastLength;
-  ey /= eastLength;
-  ez /= eastLength;
-  const nx = cy * ez - cz * ey;
-  const ny = cz * ex - cx * ez;
-  const nz = cx * ey - cy * ex;
-
-  const ringAngles: number[] = [];
-  let startDeg = 0;
-  for (const [endDeg, stepDeg] of RADIAL_BANDS) {
-    const bandSteps = Math.round((endDeg - startDeg) / stepDeg);
-    const lastRing = endDeg === 180 ? bandSteps - 1 : bandSteps;
-    for (let i = 1; i <= lastRing; i++) {
-      ringAngles.push(((startDeg + (endDeg - startDeg) * (i / bandSteps)) * Math.PI) / 180);
-    }
-    startDeg = endDeg;
+  heightKm: (dx: number, dy: number, dz: number) => number,
+) {
+  const vertices = [
+    new Vector3(1, 0, 0),
+    new Vector3(-1, 0, 0),
+    new Vector3(0, 1, 0),
+    new Vector3(0, -1, 0),
+    new Vector3(0, 0, 1),
+    new Vector3(0, 0, -1),
+  ];
+  const midpoints = new Map<number, number>();
+  const leaves: number[] = [];
+  const indices: number[] = [];
+  function split(a: number, b: number): number {
+    const key = edgeKey(a, b);
+    const known = midpoints.get(key);
+    if (known !== undefined) return known;
+    const index = vertices.length;
+    vertices.push(new Vector3().addVectors(at(vertices, a), at(vertices, b)).normalize());
+    midpoints.set(key, index);
+    return index;
   }
 
-  const ringCount = ringAngles.length;
-  const vertexCount = ringCount * AZIMUTH_SEGMENTS + 2;
-  const positions = new Float32Array(vertexCount * 3);
-  const indices = new Uint16Array(AZIMUTH_SEGMENTS * ringCount * 6);
+  const centre = new Vector3();
+  function refine(a: number, b: number, c: number, level: number): void {
+    if (level >= 6) {
+      const u = at(vertices, a),
+        v = at(vertices, b),
+        w = at(vertices, c);
+      centre.addVectors(u, v).add(w).normalize();
+      const span = Math.max(u.distanceTo(v), v.distanceTo(w), w.distanceTo(u));
+      let detailed = false;
+      for (const crater of craters) {
+        // Aim for at least 24 samples across a crater. Pad the cap by one
+        // edge length so small craters between coarse vertices are retained.
+        if (span <= Math.max(crater.angularRadiusRad / 12, 0.0006)) continue;
+        const [x, y, z] = crater.dir;
+        const reach = crater.angularRadiusRad * crater.outerRadius + span;
+        if (centre.x * x + centre.y * y + centre.z * z > 1 - (reach * reach) / 2) {
+          detailed = true;
+          break;
+        }
+      }
+      if (!detailed) {
+        leaves.push(a, b, c);
+        return;
+      }
+    }
+    const ab = split(a, b),
+      bc = split(b, c),
+      ca = split(c, a);
+    refine(a, ab, ca, level + 1);
+    refine(b, bc, ab, level + 1);
+    refine(c, ca, bc, level + 1);
+    refine(ab, bc, ca, level + 1);
+  }
+  // Octahedron faces in outward winding.
+  const faces = [0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 2, 5, 1, 5, 3, 1, 3, 4, 1, 4, 2];
+  for (let i = 0; i < faces.length; i += 3)
+    refine(at(faces, i), at(faces, i + 1), at(faces, i + 2), 0);
+
+  // Revisit coarse leaves after all neighbours are known. Bisect along
+  // any edge that was split on its other side, eliminating T-junctions.
+  function stitch(a: number, b: number, c: number): void {
+    const ab = midpoints.get(edgeKey(a, b));
+    if (ab !== undefined) {
+      stitch(a, ab, c);
+      stitch(ab, b, c);
+    } else if (midpoints.has(edgeKey(b, c))) stitch(b, c, a);
+    else if (midpoints.has(edgeKey(c, a))) stitch(c, a, b);
+    else indices.push(a, b, c);
+  }
+  for (let i = 0; i < leaves.length; i += 3)
+    stitch(at(leaves, i), at(leaves, i + 1), at(leaves, i + 2));
+  const positions = new Float32Array(vertices.length * 3);
   let maxHeightKm = -Infinity;
-
-  const writeVertex = (index: number, dx: number, dy: number, dz: number): void => {
-    const heightKm = heightKmFn(dx, dy, dz);
-    if (heightKm > maxHeightKm) maxHeightKm = heightKm;
-    const radius = radiusKm + heightKm;
-    const offset = index * 3;
-    positions[offset] = dx * radius;
-    positions[offset + 1] = dy * radius;
-    positions[offset + 2] = dz * radius;
-  };
-
-  writeVertex(0, cx, cy, cz);
-  for (let ring = 0; ring < ringCount; ring++) {
-    const theta = ringAngles[ring] ?? 0;
-    const cosTheta = Math.cos(theta);
-    const sinTheta = Math.sin(theta);
-    const ringStart = 1 + ring * AZIMUTH_SEGMENTS;
-    for (let segment = 0; segment < AZIMUTH_SEGMENTS; segment++) {
-      const phi = (segment * 2 * Math.PI) / AZIMUTH_SEGMENTS;
-      const aroundX = ex * Math.cos(phi) + nx * Math.sin(phi);
-      const aroundY = ey * Math.cos(phi) + ny * Math.sin(phi);
-      const aroundZ = ez * Math.cos(phi) + nz * Math.sin(phi);
-      writeVertex(
-        ringStart + segment,
-        cx * cosTheta + aroundX * sinTheta,
-        cy * cosTheta + aroundY * sinTheta,
-        cz * cosTheta + aroundZ * sinTheta,
-      );
-    }
+  for (const [i, direction] of vertices.entries()) {
+    const h = heightKm(direction.x, direction.y, direction.z);
+    maxHeightKm = Math.max(maxHeightKm, h);
+    direction.multiplyScalar(radiusKm + h).toArray(positions, 3 * i);
   }
-  const southIndex = vertexCount - 1;
-  writeVertex(southIndex, -cx, -cy, -cz);
-
-  let cursor = 0;
-  const firstRing = 1;
-  for (let segment = 0; segment < AZIMUTH_SEGMENTS; segment++) {
-    const next = (segment + 1) % AZIMUTH_SEGMENTS;
-    indices[cursor++] = 0;
-    indices[cursor++] = firstRing + segment;
-    indices[cursor++] = firstRing + next;
-  }
-  for (let ring = 0; ring < ringCount - 1; ring++) {
-    const innerStart = 1 + ring * AZIMUTH_SEGMENTS;
-    const outerStart = innerStart + AZIMUTH_SEGMENTS;
-    for (let segment = 0; segment < AZIMUTH_SEGMENTS; segment++) {
-      const next = (segment + 1) % AZIMUTH_SEGMENTS;
-      const inner = innerStart + segment;
-      const innerNext = innerStart + next;
-      const outer = outerStart + segment;
-      const outerNext = outerStart + next;
-      indices[cursor++] = inner;
-      indices[cursor++] = outer;
-      indices[cursor++] = outerNext;
-      indices[cursor++] = inner;
-      indices[cursor++] = outerNext;
-      indices[cursor++] = innerNext;
-    }
-  }
-  const lastRing = 1 + (ringCount - 1) * AZIMUTH_SEGMENTS;
-  for (let segment = 0; segment < AZIMUTH_SEGMENTS; segment++) {
-    const next = (segment + 1) % AZIMUTH_SEGMENTS;
-    indices[cursor++] = lastRing + segment;
-    indices[cursor++] = southIndex;
-    indices[cursor++] = lastRing + next;
-  }
-
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setIndex(new Uint16BufferAttribute(indices, 1));
+  geometry.setIndex(indices);
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return { geometry, maxHeightKm };

@@ -1,60 +1,46 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
+import { Vector3 } from 'three/webgpu';
+import { MOON_NAMED_CRATERS, MOON_REFERENCE_RADIUS_KM } from '../src/core/moonCraterProfiles';
 import { createMoonTerrainGeometry } from '../src/scenes/moonTerrainGeometry';
 
-describe('camera-centred Moon terrain geometry', () => {
-  it('creates one closed, indexed sphere with cached radial displacement and finite normals', () => {
-    let heightSamples = 0;
-    const { geometry, maxHeightKm } = createMoonTerrainGeometry(100, [1, 0, 0], (x, y, z) => {
-      heightSamples++;
-      return 2 + x * 0.5 + y * 0.25 + z * 0.125;
-    });
-    const positions = geometry.getAttribute('position');
-    const normals = geometry.getAttribute('normal');
-    const indices = geometry.getIndex();
-
-    expect(indices).not.toBeNull();
-    expect(positions.count).toBe(heightSamples);
-    expect(positions.count).toBeGreaterThan(40_000);
-    expect(indices?.count).toBeGreaterThan(250_000);
-    expect(maxHeightKm).toBeGreaterThan(2.5);
-    expect(maxHeightKm).toBeLessThan(2.6);
-
-    for (let vertex = 0; vertex < positions.count; vertex++) {
-      const x = positions.getX(vertex);
-      const y = positions.getY(vertex);
-      const z = positions.getZ(vertex);
-      const normalLength = Math.hypot(
-        normals.getX(vertex),
-        normals.getY(vertex),
-        normals.getZ(vertex),
-      );
-      expect(Math.hypot(x, y, z)).toBeGreaterThan(100);
-      expect(Number.isFinite(normalLength)).toBe(true);
-      expect(normalLength).toBeCloseTo(1, 4);
-      expect(
-        x * normals.getX(vertex) + y * normals.getY(vertex) + z * normals.getZ(vertex),
-      ).toBeGreaterThan(0);
+it('welds adaptive edges, displaces once per vertex and resolves named craters on both hemispheres', () => {
+  let samples = 0;
+  const { geometry, maxHeightKm } = createMoonTerrainGeometry(MOON_REFERENCE_RADIUS_KM, (x) => {
+    samples++;
+    return 2 + x;
+  });
+  const p = geometry.getAttribute('position');
+  const normal = geometry.getAttribute('normal');
+  expect(samples).toBe(p.count);
+  expect(maxHeightKm).toBe(3);
+  expect(samples).toBeLessThan(130000);
+  const indices = geometry.getIndex()!.array;
+  const edges = new Set<number>();
+  function edge(a: number, b: number) {
+    if (!edges.delete(b * p.count + a)) edges.add(a * p.count + b);
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i]!,
+      b = indices[i + 1]!,
+      c = indices[i + 2]!;
+    edge(a, b);
+    edge(b, c);
+    edge(c, a);
+  }
+  expect(edges.size).toBe(0);
+  expect(indices.length / 3).toBe(2 * p.count - 4);
+  const v = new Vector3(),
+    n = new Vector3();
+  let minDot = 1;
+  const hits = new Uint32Array(MOON_NAMED_CRATERS.length);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    minDot = Math.min(minDot, v.dot(n.fromBufferAttribute(normal, i)));
+    for (const [j, crater] of MOON_NAMED_CRATERS.entries()) {
+      const [x, y, z] = crater.dir;
+      if (v.x * x + v.y * y + v.z * z > Math.cos(crater.angularRadiusRad)) hits[j] = hits[j]! + 1;
     }
-  });
-
-  it('uses shared ring vertices and a denser center than the horizon', () => {
-    const { geometry } = createMoonTerrainGeometry(100, [0, 0, 1], () => 0);
-    const positions = geometry.getAttribute('position');
-
-    // The center vertex and its first ring are only 0.05° apart; outer rings widen to 2.5°.
-    const firstRingRadius = Math.hypot(
-      positions.getX(1) - positions.getX(0),
-      positions.getY(1) - positions.getY(0),
-      positions.getZ(1) - positions.getZ(0),
-    );
-    const horizonRingIndex = 1 + 200 * 192;
-    const horizonNextRingIndex = horizonRingIndex + 192;
-    const horizonSpacing = Math.hypot(
-      positions.getX(horizonNextRingIndex) - positions.getX(horizonRingIndex),
-      positions.getY(horizonNextRingIndex) - positions.getY(horizonRingIndex),
-      positions.getZ(horizonNextRingIndex) - positions.getZ(horizonRingIndex),
-    );
-    expect(firstRingRadius).toBeLessThan(0.1);
-    expect(horizonSpacing).toBeGreaterThan(firstRingRadius * 10);
-  });
+  }
+  expect(minDot).toBeGreaterThan(0.98);
+  expect(Math.min(...hits)).toBeGreaterThan(80);
 });
