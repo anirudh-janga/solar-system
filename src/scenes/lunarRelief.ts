@@ -25,6 +25,7 @@ export function lunarRelief(
   baseNormal: Vec3Node,
   mare: FloatNode,
   radiusKm: number,
+  interior: FloatNode,
 ) {
   const surface = direction.mul(radiusKm);
   const dx = dFdx(surface).toVar();
@@ -42,15 +43,16 @@ export function lunarRelief(
     const q = p.div(cell).add(vec3(8.2, -4.1, 3.7));
     const rock = fbm3D(q.mul(2.7), 2).sub(0.5).toVar();
     const crater = craterField3D(q.add(rock.mul(0.055)), 1).toVar();
+    const weights = vec2(cell >= 19 ? float(1).sub(interior) : float(1), 1);
     // Differentiate each unfiltered layer separately: a changing footprint
     // must never introduce its own apparent slope along the horizon.
     const height = vec2(crater.mul(0.17), rock.mul(0.024)).mul(cell).toVar();
     const fade = float(1)
       .sub(smoothstep(cell / 18, cell / 7, pixel))
       .toVar();
-    heightX = heightX.add(dot(dFdx(height).toVar(), vec2(1)).mul(fade));
-    heightY = heightY.add(dot(dFdy(height).toVar(), vec2(1)).mul(fade));
-    ejecta = ejecta.add(crater.mul(fade));
+    heightX = heightX.add(dot(dFdx(height).toVar(), weights).mul(fade));
+    heightY = heightY.add(dot(dFdy(height).toVar(), weights).mul(fade));
+    ejecta = ejecta.add(crater.mul(fade).mul(weights.x));
     dust = dust.add(rock.mul(fade));
   }
 

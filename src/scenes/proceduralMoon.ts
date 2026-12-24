@@ -6,6 +6,7 @@ import { Matrix3, Mesh, MeshBasicNodeMaterial, Vector3, type UniformNode } from 
 import {
   clamp,
   dot,
+  length,
   float,
   Fn,
   max,
@@ -32,7 +33,11 @@ import {
   ridgedFbm3Cpu,
   smoothstepCpu,
 } from '../core/proceduralNoiseCpu';
-import { moonNamedCraterHeightKm, MOON_RAY_CRATERS } from '../core/moonCraterProfiles';
+import {
+  moonNamedCraterHeightKm,
+  MOON_RAY_CRATERS,
+  MOON_NAMED_CRATERS,
+} from '../core/moonCraterProfiles';
 import { hapkeNode } from './hapkeNode';
 import { lunarRelief } from './lunarRelief';
 import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
@@ -85,12 +90,15 @@ export function moonHeightKm(dx: number, dy: number, dz: number): number {
   // Nearside maria basins (smooth, lower basalt plains)
   let mareMask = 0;
   let basinDepth = 0;
+  let mountainArc = 0;
   for (const m of MARIA_VECS) {
     const ang = angularDistanceRad(dx, dy, dz, m.dir[0], m.dir[1], m.dir[2]);
     const warpedAng = ang + warp * 0.075;
     const w = 1 - smoothstepCpu(m.rad * 0.65, m.rad * 1.15, warpedAng);
     if (w > mareMask) mareMask = w;
     basinDepth = Math.max(basinDepth, w * m.depth);
+    const rimDistance = Math.abs(warpedAng - m.rad * 1.06);
+    mountainArc = Math.max(mountainArc, 1 - smoothstepCpu(0, 0.038, rimDistance));
   }
 
   // Far-side South Pole–Aitken basin
@@ -105,7 +113,9 @@ export function moonHeightKm(dx: number, dy: number, dz: number): number {
 
   const craterH = moonNamedCraterHeightKm(dx, dy, dz);
 
-  return 1.2 + terrain - basinDepth - spaMask * 5.2 + craterH;
+  const mountains =
+    mountainArc * (1 - mareMask) * ridgedFbm3Cpu(dx * 38, dy * 38, dz * 38, 3) * 3.8;
+  return 1.2 + terrain + mountains - basinDepth - spaMask * 5.2 + craterH;
 }
 
 export interface ProceduralMoonOptions {
@@ -123,13 +133,14 @@ export interface ProceduralMoonOptions {
 /** TSL organic mare mask in [0, 1] with jagged fractured coastlines & basalt bays. */
 function tslMareMask(d: Vec3Node, warpCoarse: FloatNode, warpFine: FloatNode): FloatNode {
   let mask: FloatNode = float(0);
-  const edgeNoise = warpCoarse.mul(0.14).add(warpFine.mul(0.065));
+  const edgeNoise = warpCoarse.mul(0.25).add(warpFine.mul(0.15));
   for (const m of MARIA_VECS) {
     const centre = vec3(m.dir[0], m.dir[1], m.dir[2]);
     const cosAng = dot(d, centre);
     const cosInner = Math.cos(m.rad * 0.72);
     const cosOuter = Math.cos(m.rad * 1.18);
-    const w = smoothstep(cosOuter, cosInner, cosAng.add(edgeNoise));
+    // Scale angular coast displacement into cosine space at each shoreline.
+    const w = smoothstep(cosOuter, cosInner, cosAng.add(edgeNoise.mul(Math.sin(m.rad))));
     mask = max(mask, w);
   }
   // Break up uniform mare interiors with faint highland islands & lava-flow shorelines
@@ -143,23 +154,19 @@ function tslEjectaRays(d: Vec3Node, detailNoise: FloatNode, warpVec: Vec3Node): 
   let rays: FloatNode = float(0);
   for (const c of MOON_RAY_CRATERS) {
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
-    const cosAng = clamp(dot(d, centre), -1, 1);
-    const rayReach = Math.cos(c.rayAngularRadiusRad * 7.2);
-    const radial = smoothstep(
-      rayReach,
-      Math.cos(c.rayAngularRadiusRad * 0.65),
-      cosAng.add(detailNoise.sub(0.5).mul(0.06)),
+    const cosAng = dot(d, centre);
+    const distance = length(d.sub(centre)).mul(detailNoise.sub(0.5).mul(0.6).add(1));
+    const radial = float(1).sub(
+      smoothstep(c.angularRadiusRad, c.rayAngularRadiusRad * 10, distance),
     );
     const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
     const warpedTan = normalize(tangent.add(warpVec.mul(0.32)));
     const broadPlume = fbm3D(warpedTan.mul(5.5).add(centre.mul(7.0)), 3);
     const plume = smoothstep(0.48, 0.76, broadPlume).mul(fineDust).mul(radial);
-    const blanket = smoothstep(
-      Math.cos(c.rayAngularRadiusRad * 2.1),
-      Math.cos(c.rayAngularRadiusRad * 0.75),
-      cosAng.add(detailNoise.sub(0.5).mul(0.025)),
-    ).mul(0.52);
-    rays = max(rays, max(plume.mul(0.42), blanket));
+    const blanket = float(1)
+      .sub(smoothstep(c.angularRadiusRad, c.angularRadiusRad * 2.6, distance))
+      .mul(0.7);
+    rays = max(rays, max(plume.mul(0.85), blanket));
   }
   return clamp(rays, 0, 1);
 }
@@ -210,13 +217,27 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
     const fineNoise = fbm3D(d.mul(24.0), 3);
     const ridges = ridgedFbm3D(d.mul(7.5), 3);
     const warpVec = vec3(macroFbm.sub(0.5), midFbm.sub(0.5), fineNoise.sub(0.5));
-    const mare = tslMareMask(d, macroFbm.sub(0.5), midFbm.sub(0.5));
+    let mare = tslMareMask(d, macroFbm.sub(0.5), midFbm.sub(0.5));
+    // Suppress unrelated large impacts inside the catalogued structures.
+    // Preserve the finest bands so crater floors still carry small impacts.
+    let interior: FloatNode = float(0);
+    for (const c of MOON_NAMED_CRATERS) {
+      const cosAngle = dot(d, vec3(...c.dir));
+      const radius = c.angularRadiusRad;
+      interior = max(
+        interior,
+        smoothstep(Math.cos(radius * 1.45), Math.cos(radius * 0.95), cosAngle),
+      );
+      if (c.name === 'Plato' || c.name === 'Archimedes' || c.name === 'Tsiolkovskiy') {
+        mare = max(mare, smoothstep(Math.cos(radius * 0.88), Math.cos(radius * 0.65), cosAngle));
+      }
+    }
 
     const {
       normal: local,
       relief: craterRelief,
       dust,
-    } = lunarRelief(d, baseNormal, mare, radiusKm);
+    } = lunarRelief(d, baseNormal, mare, radiusKm, interior);
     const view = normalize(cameraPosition.sub(positionWorld));
     const slope = normalize(bodyToSceneMat3.mul(local));
     // At grazing angles a bump can turn its normal away from the viewer.
@@ -278,7 +299,15 @@ export function createProceduralMoon(options: ProceduralMoonOptions): {
         .mul(hapkeNode(float(1), float(1), float(1), hapkeNodes, HAPKE_ROUGHNESS_DEG))
         .mul(max(mu0, 0));
     } else {
-      const sunlit = lit(mu0, dot(sun, view)).mul(horizonFade);
+      // Approximate the angle subtended by the sunward rim of a bowl.
+      // A wall facing the Sun sees a lower horizon than the opposite wall.
+      const depression = clamp(craterRelief.negate(), 0, 0.48);
+      const elevation = dot(sphereNormal, sun);
+      const rim = depression.mul(0.56).add(elevation.sub(mu0).mul(0.4));
+      const shadow = smoothstep(0, 0.09, depression).mul(
+        smoothstep(-0.035, 0.035, rim.sub(elevation)),
+      );
+      const sunlit = lit(mu0, dot(sun, view)).mul(horizonFade).mul(float(1).sub(shadow));
       const even = options.evenLight ?? 0;
       radianceFactor =
         typeof even === 'number' && even === 0 ? sunlit : mix(sunlit, lit(mu, float(1)), even);
