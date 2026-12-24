@@ -1,7 +1,8 @@
 // npm run capture [-- <viewpoint id> ...]
 // Serves the production build, renders each procedural viewpoint in headless Chromium on
 // SwiftShader WebGPU, verifies readiness, float32 reversed-Z depth, zero page/console errors,
-// and writes captures/<id>.png plus a JSON sidecar.
+// verifies zero interactive controls and legacy redirects on every world route, and writes
+// captures/<id>.png plus a JSON sidecar.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,9 @@ import { chromium, type Browser } from 'playwright';
 import { PNG } from 'pngjs';
 import { preview } from 'vite';
 import type { CaptureReport } from '../../src/capture/protocol.ts';
-import { findViewpoint, type Viewpoint } from '../../src/capture/viewpoints.ts';
+import { loadViewpointsNode } from '../../src/capture/viewpoints/node.ts';
+import type { Viewpoint } from '../../src/capture/viewpoints/types.ts';
+import { listWorldIdsNode } from '../../src/worlds/registry.node.ts';
 import { compareImages, identicalPixels } from './compare.ts';
 import { capturesDir, distDir, pngPath, root, sidecarPath } from './paths.ts';
 
@@ -37,9 +40,6 @@ const DEFAULT_SHOWCASE_IDS = [
   'orion',
 ] as const;
 
-const worldOf = (viewpoint: Viewpoint): 'moon' | 'mars' | 'mercury' =>
-  viewpoint.scene === 'mars' ? 'mars' : viewpoint.scene === 'mercury' ? 'mercury' : 'moon';
-
 function git(...args: string[]): string {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 }
@@ -65,7 +65,7 @@ async function render(
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
-    await page.goto(`${baseUrl}${worldOf(viewpoint)}/?capture=${encodeURIComponent(viewpoint.id)}`);
+    await page.goto(`${baseUrl}?capture=${encodeURIComponent(viewpoint.id)}`);
     await page.waitForFunction(() => window.__capture !== undefined, null, {
       timeout: READY_TIMEOUT_MS,
     });
@@ -80,6 +80,12 @@ async function render(
     if (viewpoint.reversedDepthBuffer && report.sceneDepth !== 'float32') {
       throw new Error(`${viewpoint.id}: expected float32 depth, got ${report.sceneDepth}`);
     }
+    const controlCount = await page.evaluate(
+      () => document.querySelectorAll('button, input, select, a, details').length,
+    );
+    if (controlCount !== 0) {
+      throw new Error(`${viewpoint.id}: expected 0 controls in capture mode, got ${controlCount}`);
+    }
     const png = await page.locator('#app').screenshot({ animations: 'disabled', caret: 'hide' });
     return { png, report };
   } finally {
@@ -87,9 +93,181 @@ async function render(
   }
 }
 
+/**
+ * Verifies every interactive world route has zero visible controls, full-bleed canvas CSS,
+ * accessible role="img" + aria-label, and zero errors; also verifies legacy redirects and
+ * unknown-route refusal.
+ */
+async function verifyInteractiveShell(
+  browser: Browser,
+  baseUrl: string,
+  worldIds: readonly string[],
+): Promise<void> {
+  const routes = [
+    { label: 'default', url: `${baseUrl}?software` },
+    ...worldIds.map((id) => ({
+      label: `world=${id}`,
+      url: `${baseUrl}?world=${encodeURIComponent(id)}&software`,
+    })),
+  ];
+
+  for (const route of routes) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 1,
+    });
+    try {
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.goto(route.url);
+      await page.waitForFunction(() => document.documentElement.dataset['ready'] === 'true', null, {
+        timeout: READY_TIMEOUT_MS,
+      });
+      const check = await page.evaluate(() => {
+        const controls = document.querySelectorAll('button, input, select, a, details').length;
+        const canvas = document.getElementById('app');
+        const style = canvas ? getComputedStyle(canvas) : null;
+        const rect = canvas ? canvas.getBoundingClientRect() : null;
+        const unsupported = document.getElementById('unsupported');
+        const legacyControls =
+          document.getElementById('moon-controls') !== null ||
+          document.getElementById('back') !== null;
+        return {
+          controls,
+          legacyControls,
+          unsupportedHidden: unsupported?.hidden ?? false,
+          role: canvas?.getAttribute('role'),
+          ariaLabel: canvas?.getAttribute('aria-label'),
+          touchAction: style?.touchAction,
+          width: rect?.width ?? 0,
+          height: rect?.height ?? 0,
+          innerWidth: window.innerWidth,
+          innerHeight: window.innerHeight,
+          readyStatus: window.__ready?.status ?? null,
+        };
+      });
+      if (errors.length > 0) {
+        throw new Error(`interactive ${route.label}: page errors: ${errors.join(' | ')}`);
+      }
+      if (check.controls !== 0) {
+        throw new Error(
+          `interactive ${route.label}: expected 0 controls (button, input, select, a, details), got ${check.controls}`,
+        );
+      }
+      if (check.legacyControls) {
+        throw new Error(`interactive ${route.label}: legacy #moon-controls or #back present`);
+      }
+      if (!check.unsupportedHidden) {
+        throw new Error(`interactive ${route.label}: #unsupported should be hidden`);
+      }
+      if (check.role !== 'img' || !check.ariaLabel) {
+        throw new Error(
+          `interactive ${route.label}: canvas missing role="img" or aria-label (${String(check.role)}, ${String(check.ariaLabel)})`,
+        );
+      }
+      if (check.touchAction !== 'none') {
+        throw new Error(
+          `interactive ${route.label}: expected touch-action: none, got ${String(check.touchAction)}`,
+        );
+      }
+      if (check.width !== check.innerWidth || check.height !== check.innerHeight) {
+        throw new Error(
+          `interactive ${route.label}: canvas ${check.width}x${check.height} does not fill viewport ${check.innerWidth}x${check.innerHeight}`,
+        );
+      }
+      console.log(
+        `verified interactive ${route.label}: 0 controls, ${check.width}x${check.height}, aria-label="${check.ariaLabel}"`,
+      );
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Verify legacy redirects preserve query and hash.
+  for (const legacy of ['moon', 'mars', 'mercury'] as const) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}${legacy}/?at=0,0,500&software#section`);
+      await page.waitForFunction(() => document.documentElement.dataset['ready'] === 'true', null, {
+        timeout: READY_TIMEOUT_MS,
+      });
+      const landed = new URL(page.url());
+      if (
+        landed.searchParams.get('world') !== legacy ||
+        landed.searchParams.get('at') !== '0,0,500' ||
+        landed.hash !== '#section'
+      ) {
+        throw new Error(`legacy redirect /${legacy}/ landed on unexpected URL: ${landed.href}`);
+      }
+      console.log(
+        `verified redirect /${legacy}/ -> ${landed.pathname}${landed.search}${landed.hash}`,
+      );
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Verify unrecognized world fails cleanly instead of silently loading the Moon.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}?world=nonexistent-world&software`);
+      await page.waitForFunction(() => window.__ready?.status === 'refused', null, {
+        timeout: READY_TIMEOUT_MS,
+      });
+      const refused = await page.evaluate(() => ({
+        status: window.__ready?.status,
+        reason: window.__ready?.reason,
+        unsupportedVisible: !(document.getElementById('unsupported')?.hidden ?? true),
+      }));
+      if (refused.status !== 'refused' || !refused.unsupportedVisible) {
+        throw new Error(`unrecognized world was not refused cleanly: ${JSON.stringify(refused)}`);
+      }
+      console.log(`verified unrecognized world refused: ${String(refused.reason)}`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // Verify unsupported fallback triggers on SwiftShader without ?software.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${baseUrl}?world=moon`);
+      await page.waitForFunction(() => window.__ready?.status === 'refused', null, {
+        timeout: READY_TIMEOUT_MS,
+      });
+      const refused = await page.evaluate(() => ({
+        status: window.__ready?.status,
+        reason: window.__ready?.reason,
+        unsupportedVisible: !(document.getElementById('unsupported')?.hidden ?? true),
+        controls: document.querySelectorAll('button, input, select, a, details').length,
+      }));
+      if (refused.status !== 'refused' || !refused.unsupportedVisible || refused.controls !== 0) {
+        throw new Error(`unsupported fallback did not trigger cleanly: ${JSON.stringify(refused)}`);
+      }
+      console.log(`verified unsupported fallback: ${String(refused.reason)}, 0 controls`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function main(): Promise<void> {
-  const ids = process.argv.slice(2);
-  const targetIds = ids.length === 0 ? [...DEFAULT_SHOWCASE_IDS] : ids;
+  const rawArgs = process.argv.slice(2);
+  const shellOnly = rawArgs.includes('--shell-only');
+  const ids = rawArgs.filter((a) => a !== '--shell-only');
+  const allViewpoints = await loadViewpointsNode();
+  const findViewpoint = (id: string) => allViewpoints.find((v) => v.id === id);
+
+  const targetIds = shellOnly ? [] : ids.length === 0 ? [...DEFAULT_SHOWCASE_IDS] : ids;
   const selected = targetIds.map((id) => findViewpoint(id));
   const missing = targetIds.filter((_, i) => selected[i] === undefined);
   if (missing.length > 0) throw new Error(`unknown viewpoint(s): ${missing.join(', ')}`);
@@ -108,6 +286,10 @@ async function main(): Promise<void> {
 
   const browser = await chromium.launch({ args: SWIFTSHADER_FLAGS });
   try {
+    if (shellOnly || ids.length === 0) {
+      const worldIds = await listWorldIdsNode();
+      await verifyInteractiveShell(browser, baseUrl, worldIds);
+    }
     const sha = git('rev-parse', 'HEAD');
     const dirty = git('status', '--porcelain').length > 0;
     for (const viewpoint of selected as Viewpoint[]) {
@@ -122,8 +304,6 @@ async function main(): Promise<void> {
 
       writeFileSync(pngPath(capturesDir, viewpoint.id), first.png);
       if (viewpoint.id === 'moon-highlands-25km') {
-        // This sunlit view contains only terrain. Require local contrast across
-        // the frame so a single sharp rim cannot hide a blurred landscape.
         const contrast = medianTerrainContrast(a);
         if (contrast < 1) throw new Error(`Missing lunar relief: median contrast ${contrast}`);
         if (!identical) throw new Error('Lunar relief changed between identical views');

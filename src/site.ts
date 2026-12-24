@@ -1,9 +1,9 @@
 /**
- * Every world has its own page one level below the site root (`moon/`, docs/stories/SS-13.md), and
- * shared data (star catalogue, terrain tiles, each world's data) lives at the root. This resolves a
- * root-relative path from any world page: in development, on GitHub Pages under /solar-system/,
- * in local mode and in captures alike.
+ * Resolves a site-root-relative path (such as `fonts/inter-latin-600-normal.woff2`) from the
+ * single root `index.html`: works in development, on GitHub Pages under `/solar-system/`,
+ * in nested preview deployments, and in headless captures alike.
  */
 export function siteUrl(path: string): string {
-  return new URL(`../${path}`, location.href).href;
+  const clean = path.replace(/^\/+/, '');
+  return new URL(`./${clean}`, location.href).href;
 }

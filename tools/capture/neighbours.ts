@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { PNG } from 'pngjs';
-import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints.ts';
+import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints/types.ts';
 import { marsEpochAt, type MarsEpoch, type MarsTimelineManifest } from '../../src/core/mars.ts';
 import {
   DEIMOS_LAW,

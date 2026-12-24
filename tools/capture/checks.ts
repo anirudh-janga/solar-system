@@ -4,7 +4,7 @@ import type {
   SkyPointing,
   StarCheck,
   Viewpoint,
-} from '../../src/capture/viewpoints.ts';
+} from '../../src/capture/viewpoints/types.ts';
 import { castMoonRays, runMoonCheck, type EphemerisFile, type CheckWorld } from './moon.ts';
 import { runNeighbourCheck } from './neighbours.ts';
 

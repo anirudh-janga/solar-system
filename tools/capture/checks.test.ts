@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import type { PixelCheck, Viewpoint } from '../../src/capture/viewpoints.ts';
+import type { PixelCheck, Viewpoint } from '../../src/capture/viewpoints/types.ts';
 import { findPeak, judge, projectStar, runCheck } from './checks.ts';
 
 const RED = [0xd0, 0x40, 0x40] as const;

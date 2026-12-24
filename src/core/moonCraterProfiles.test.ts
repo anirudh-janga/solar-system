@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOON_LANDMARKS } from './landmarks';
+import { MOON_LANDMARKS } from './landmarks/moon';
 import {
   CLAVIUS_CHAIN,
   MOON_NAMED_CRATERS,

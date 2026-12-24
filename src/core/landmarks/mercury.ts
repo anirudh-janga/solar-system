@@ -1,0 +1,33 @@
+// Compact IAU landmark catalogue for Mercury (planetocentric latitude, east-positive longitude).
+import { expandLandmarks, type LandmarkRecord } from './types';
+
+export const MERCURY_LANDMARKS: readonly LandmarkRecord[] = expandLandmarks([
+  ['Borealis Planitia', 'mare', 32.6, 67.3, 3450],
+  ['Caloris Planitia', 'mare', 161.98, 31.65, 1500],
+  ['Sobkou Planitia', 'mare', -128.02, 39.0, 1128],
+  ['Budh Planitia', 'mare', -150.46, 19.52, 816],
+  ['Tir Planitia', 'mare', -176.69, -1.05, 754],
+  ['Caloris Montes', 'mountains', -174.15, 31.46, 1023],
+  ['Enterprise Rupes', 'valley', 76.54, -36.54, 822],
+  ['Discovery Rupes', 'valley', -37.24, -54.7, 412],
+  ['Beagle Rupes', 'valley', 100.76, -3.22, 630],
+  ['Pantheon Fossae', 'valley', 162.83, 30.19, 311],
+  ['Rembrandt', 'crater', 87.87, -32.89, 716],
+  ['Beethoven', 'crater', -124.21, -20.86, 630],
+  ['Tolstoj', 'crater', -164.64, -16.23, 355],
+  ['Rachmaninoff', 'crater', 57.37, 27.66, 305],
+  ['Raditladi', 'crater', 119.06, 27.15, 258],
+  ['Shakespeare', 'crater', -152.25, 48.1, 399],
+  ['Dostoevskij', 'crater', -178.11, -44.73, 430],
+  ['Homer', 'crater', -36.62, -1.3, 319],
+  ['Bach', 'crater', -103.01, -69.86, 214],
+  ['Mozart', 'crater', 169.41, 7.75, 241],
+  ['Hokusai', 'crater', 16.65, 57.84, 114],
+  ['Debussy', 'crater', 12.54, -33.95, 81],
+  ['Kuiper', 'crater', -31.32, -11.34, 62],
+  ['Degas', 'crater', -127.34, 37.08, 54],
+  ['Hun Kal', 'crater', -20.01, -0.46, 1.1],
+  ['Prokofiev', 'crater', 62.92, 85.77, 112],
+  ['Gaudí', 'crater', 69.16, 76.9, 81],
+  ['Mistral', 'crater', -54.67, 4.7, 102],
+]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findViewpoint, type Viewpoint } from '../../src/capture/viewpoints.ts';
+import { findViewpoint, type Viewpoint } from '../../src/capture/viewpoints/index.ts';
 import { verifyReport, type Ready } from './verify.ts';
 
 const viewpoint = findViewpoint('clear') as Viewpoint;

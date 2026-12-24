@@ -1,5 +1,6 @@
 // The contract between the app in capture mode and the headless harness.
 // The app sets window.__capture exactly once, after the frame's GPU work has completed.
+import type { ReadinessState } from '../worlds/host';
 
 export interface CaptureAdapter {
   readonly vendor: string;
@@ -30,6 +31,8 @@ export type CaptureReport =
 declare global {
   interface Window {
     __capture?: CaptureReport;
+    /** Typed readiness state for interactive and capture verification. */
+    __ready?: ReadinessState;
     /** Frames rendered by the interactive loop, read by tools/perf/alloc.ts. */
     __stats?: { frames: number };
   }

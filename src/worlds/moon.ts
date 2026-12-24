@@ -1,19 +1,25 @@
-// The Moon's page (PROC-4): 100% procedural Moon, procedural Earth with clouds & atmosphere,
-// procedural starfield, analytical ephemeris, and compact IAU landmarks — zero static world data.
+// The Moon's world module (PROC-4): 100% procedural Moon, procedural Earth with clouds &
+// atmosphere, procedural starfield, analytical ephemeris, and compact IAU landmarks — zero static
+// world data.
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import type { MoonEpochId } from '../capture/viewpoints';
+import type { MoonEpochId } from '../capture/viewpoints/types';
 import { computeMoonEpoch, EARTH_BODY, FIXED_EPOCH_UTC, MOON_BODY } from '../core/ephemeris';
-import { MOON_LANDMARKS } from '../core/landmarks';
+import { MOON_LANDMARKS } from '../core/landmarks/moon';
 import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose, type MoonEpoch } from '../core/moon';
+import {
+  MOON_ORBIT_DEFAULT_HEIGHT_KM,
+  MOON_SEEDED_ORBIT_MAX_HEIGHT_KM,
+  MOON_SEEDED_ORBIT_MIN_HEIGHT_KM,
+  moonOrbitMinimumHeightKm,
+} from '../core/orbit';
 import { EARTHSHINE_BOOST_STOPS, earthshineFactor } from '../core/photometry';
 import { createEarth, EARTH_DISC_IOVERF } from '../scenes/earth';
 import { createLabels, loadLabelFont } from '../scenes/labels';
 import { createProceduralMoon } from '../scenes/proceduralMoon';
 import { createStarMesh, loadStarField } from '../scenes/stars';
 import { siteUrl } from '../site';
-import { createDateLinks, createToggle } from '../ui/toggle';
-import { placedAt, type Stage, type StageContext, type WorldUi } from './stage';
+import { placedAt, type Stage, type StageContext } from './stage';
 
 function epochParam(params: URLSearchParams): MoonEpochId | null {
   const choice = params.get('epoch');
@@ -32,7 +38,7 @@ function resolveEpoch(
   return computeMoonEpoch(Date.parse(FIXED_EPOCH_UTC[id]), id);
 }
 
-export async function createMoonStage(context: StageContext): Promise<Stage> {
+export async function createStage(context: StageContext): Promise<Stage> {
   const { reversedDepth, captureId, params } = context;
   const fixedEpoch = epochParam(params);
   const listed = context.viewpoint.body;
@@ -78,8 +84,14 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
     radiusKm,
     j2000ToScene(epoch.sunDirectionJ2000),
   );
-  labels.group.visible = setup.labels;
-  if (setup.labels) labels.set(true, null);
+  const showLabels =
+    setup.labels ||
+    (captureId === null &&
+      params.has('labels') &&
+      params.get('labels') !== '0' &&
+      params.get('labels') !== 'off');
+  labels.group.visible = showLabels;
+  if (showLabels) labels.set(true, null);
   scene.add(labels.group);
 
   const camera = new PerspectiveCamera(setup.fovDeg, 1, 0.5, 1e7);
@@ -89,9 +101,6 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
   camera.lookAt(0, 0, 0);
   camera.rotateX((setup.tiltDeg * Math.PI) / 180);
   if (setup.lookAtEarth) camera.lookAt(new Vector3().setFromMatrixPosition(earth.matrix));
-
-  const when = epoch.utc.replace('T', ' ').slice(0, 16);
-  const caption = `The Moon from Earth · ${epoch.id === 'now' ? 'now, ' : ''}${when} UTC · phase angle ${epoch.phaseAngleDeg.toFixed(1)}° · procedural WebGPU`;
 
   return {
     scene,
@@ -103,8 +112,6 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
     landmarks: MOON_LANDMARKS,
     bodyToScene,
     albedoDecodedMean: null,
-    terrain: null,
-    terrainAvailable: null,
     orbitInputs: {
       gmKm3PerS2: MOON_BODY.gmKm3PerS2,
       sun: j2000ToScene(epoch.sunDirectionJ2000),
@@ -114,66 +121,11 @@ export async function createMoonStage(context: StageContext): Promise<Stage> {
         number,
       ],
     },
-    ui: moonUi({
-      caption,
-      fixedEpoch,
-      onEvenLight: (even) => {
-        evenLight.value = even ? 1 : 0;
-      },
-      onEarthshineBoost: (on) => {
-        earthshineBoost.value = on ? 2 ** EARTHSHINE_BOOST_STOPS : 1;
-      },
-    }),
-  };
-}
-
-const ABOUT = [
-  'Procedural Moon: 3D displaced lunar terrain with real-coordinate nearside maria basins (Oceanus Procellarum, Imbrium, Serenitatis, Tranquillitatis, Crisium, Nectaris, Nubium, Humorum), far-side South Pole–Aitken basin, named complex craters, multi-scale GPU Voronoi cratering, bright ejecta rays, and micro-regolith normal perturbation.',
-  'Lighting & photometry: sunlit by our analytical J2000 ephemeris with Sato et al. (2014) Hapke scattering and earthshine reflected from Earth onto the lunar night side. Earthshine: boosted lifts Earth’s light on the night side by 13 stops so it reads beside the sunlit Moon.',
-  'Procedural Earth: continents, oceans with solar specular glint, polar ice caps, swirling procedural clouds, and a Rayleigh blue atmospheric limb halo with warm twilight scatter — generated live for any date.',
-  'Stars: deterministic procedural Milky Way and ~8,500 blackbody-coloured stars anchored by iconic bright constellations, rendered in a single instanced WebGPU draw call.',
-  'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon. Manual and flight zoom stop at least 25 km above reference and 10 km above the highest terrain. Orbit starts at 100 km from a distant view, keeps a closer height and heading, and seeded flights range from 75–150 km.',
-];
-
-function moonUi(options: {
-  readonly caption: string;
-  readonly fixedEpoch: MoonEpochId | null;
-  readonly onEvenLight: (even: boolean) => void;
-  readonly onEarthshineBoost: (on: boolean) => void;
-}): WorldUi {
-  const current =
-    options.fixedEpoch === 'first-quarter-2026-01'
-      ? 'quarter'
-      : options.fixedEpoch === 'full-2026-01'
-        ? 'full'
-        : null;
-  return {
-    caption: options.caption,
-    leading: (row, notes) => {
-      const dates = createDateLinks(
-        [
-          [null, 'Now'],
-          ['quarter', 'First quarter (26 Jan 2026)'],
-          ['full', 'Full Moon (3 Jan 2026)'],
-        ],
-        current,
-      );
-      const lighting = createToggle(
-        { off: 'Lighting: sun', on: 'Lighting: even' },
-        'Even lighting shows the whole surface at zero-phase brightness.',
-        notes,
-        options.onEvenLight,
-      );
-      const earthshine = createToggle(
-        { off: 'Earthshine: physical', on: 'Earthshine: boosted' },
-        `Earthshine ×${(2 ** EARTHSHINE_BOOST_STOPS).toLocaleString('en')} (${EARTHSHINE_BOOST_STOPS} stops) brighter on the night side.`,
-        notes,
-        options.onEarthshineBoost,
-      );
-      row.append(dates, lighting, earthshine);
+    orbitRules: {
+      altitudeZoom: true,
+      minClearanceHeightKm: moonOrbitMinimumHeightKm(highestPointKm),
+      startHeightKm: MOON_ORBIT_DEFAULT_HEIGHT_KM,
+      seededHeightRangeKm: [MOON_SEEDED_ORBIT_MIN_HEIGHT_KM, MOON_SEEDED_ORBIT_MAX_HEIGHT_KM],
     },
-    trailing: () => {},
-    about: ABOUT,
-    summaryPrefix: [],
   };
 }

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MARS_LANDMARKS, MERCURY_LANDMARKS, MOON_LANDMARKS } from './landmarks';
+import { MARS_LANDMARKS } from './landmarks/mars';
+import { MERCURY_LANDMARKS } from './landmarks/mercury';
+import { MOON_LANDMARKS } from './landmarks/moon';
 
 describe('compact IAU landmark catalogues', () => {
   for (const [world, list, required] of [

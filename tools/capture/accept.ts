@@ -2,10 +2,12 @@
 // The only way baselines change. Copies captures/<id>.png and its sidecar into baselines/.
 // Commit the result on its own, with before and after images in the PR (CLAUDE.md).
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { findViewpoint, viewpoints } from '../../src/capture/viewpoints.ts';
+import { loadViewpointsNode } from '../../src/capture/viewpoints/node.ts';
 import { baselinesDir, capturesDir, pngPath, sidecarPath } from './paths.ts';
 
-function main(): number {
+async function main(): Promise<number> {
+  const viewpoints = await loadViewpointsNode();
+  const findViewpoint = (id: string) => viewpoints.find((v) => v.id === id);
   const args = process.argv.slice(2);
   if (args.length === 0) {
     console.error('Name the viewpoints to accept, or pass --all. Nothing is accepted by default.');
@@ -45,4 +47,10 @@ function main(): number {
   return 0;
 }
 
-process.exit(main());
+main().then(
+  (code) => process.exit(code),
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  },
+);

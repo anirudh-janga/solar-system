@@ -1,11 +1,11 @@
-// Mars's page (PROC-5): 100% procedural Mars with thin dusty atmosphere, procedural Phobos &
-// Deimos, analytical Earth & Moon sky points, procedural starfield, and compact IAU landmarks.
+// Mars's world module (PROC-5): 100% procedural Mars with thin dusty atmosphere, procedural Phobos
+// & Deimos, analytical Earth & Moon sky points, procedural starfield, and compact IAU landmarks.
 // Zero static world textures, terrain tile servers, or binary ephemeris files.
 import { PerspectiveCamera, Scene } from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import type { MoonEpochId } from '../capture/viewpoints';
+import type { MoonEpochId } from '../capture/viewpoints/types';
 import { computeMarsEpoch, FIXED_EPOCH_UTC, MARS_BODY } from '../core/ephemeris';
-import { MARS_LANDMARKS } from '../core/landmarks';
+import { MARS_LANDMARKS } from '../core/landmarks/mars';
 import type { MarsEpoch } from '../core/mars';
 import { neighbourPose } from '../core/marsMoons';
 import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose } from '../core/moon';
@@ -14,8 +14,7 @@ import { createProceduralMars } from '../scenes/proceduralMars';
 import { createProceduralMarsMoons } from '../scenes/proceduralMarsMoons';
 import { createStarMesh, loadStarField } from '../scenes/stars';
 import { siteUrl } from '../site';
-import { createDateLinks } from '../ui/toggle';
-import { placedAt, type Stage, type StageContext, type WorldUi } from './stage';
+import { placedAt, type Stage, type StageContext } from './stage';
 
 function epochParam(params: URLSearchParams): MoonEpochId | null {
   const choice = params.get('epoch');
@@ -38,7 +37,7 @@ function resolveEpoch(
   return computeMarsEpoch(Date.parse(FIXED_EPOCH_UTC[id]), id);
 }
 
-export async function createMarsStage(context: StageContext): Promise<Stage> {
+export async function createStage(context: StageContext): Promise<Stage> {
   const { reversedDepth, captureId, params } = context;
   const fixedEpoch = epochParam(params);
   const listed = context.viewpoint.body;
@@ -79,8 +78,14 @@ export async function createMarsStage(context: StageContext): Promise<Stage> {
     j2000ToScene(epoch.sunDirectionJ2000),
     moons.labelled,
   );
-  labels.group.visible = setup.labels;
-  if (setup.labels) labels.set(true, null);
+  const showLabels =
+    setup.labels ||
+    (captureId === null &&
+      params.has('labels') &&
+      params.get('labels') !== '0' &&
+      params.get('labels') !== 'off');
+  labels.group.visible = showLabels;
+  if (showLabels) labels.set(true, null);
   scene.add(labels.group);
 
   const near = setup.neighbour !== null ? 0.05 : 1;
@@ -107,9 +112,6 @@ export async function createMarsStage(context: StageContext): Promise<Stage> {
     camera.rotateX((setup.tiltDeg * Math.PI) / 180);
   }
 
-  const when = epoch.utc.replace('T', ' ').slice(0, 16);
-  const caption = `Mars from Earth · ${epoch.id === 'now' ? 'now, ' : ''}${when} UTC · phase angle ${epoch.phaseAngleDeg.toFixed(1)}° · season Ls ${epoch.solarLongitudeLsDeg.toFixed(0)}° · procedural WebGPU`;
-
   return {
     scene,
     camera,
@@ -120,48 +122,11 @@ export async function createMarsStage(context: StageContext): Promise<Stage> {
     landmarks: MARS_LANDMARKS,
     bodyToScene,
     albedoDecodedMean: null,
-    terrain: null,
-    terrainAvailable: null,
     orbitInputs: {
       gmKm3PerS2: MARS_BODY.gmKm3PerS2,
       sun: j2000ToScene(epoch.sunDirectionJ2000),
       albedoTexelKm: 2.0,
       earth: null,
     },
-    ui: marsUi(caption, fixedEpoch),
-  };
-}
-
-const ABOUT = [
-  'Procedural Mars: 3D displaced oblate ellipsoid featuring the north–south hemispheric dichotomy, Tharsis volcanic rise (Olympus Mons, Ascraeus, Pavonis, Arsia, Alba, and Elysium Montes), Valles Marineris rift canyon, Hellas and Argyre impact basins, dark basaltic provinces (Syrtis Major, Acidalia, Meridiani), and polar ice caps.',
-  'Atmosphere & lighting: sunlit by our analytical J2000 ephemeris with Mallama & Hilton (2018) Hapke scattering and a thin dusty Martian atmospheric limb halo (warm butterscotch-amber on the day limb, subtle cool twilight near the terminator).',
-  'Moons: Phobos (with Stickney crater and surface grooves) and Deimos rendered as 3D displaced triaxial ellipsoids with Mars eclipse shadows and distant point-source fallback, plus Earth and the Moon in Mars’s sky.',
-  'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
-];
-
-function marsUi(caption: string, fixedEpoch: MoonEpochId | null): WorldUi {
-  const current =
-    fixedEpoch === 'first-quarter-2026-01'
-      ? 'quarter'
-      : fixedEpoch === 'full-2026-01'
-        ? 'full'
-        : null;
-  return {
-    caption,
-    leading: (row) => {
-      row.append(
-        createDateLinks(
-          [
-            [null, 'Now'],
-            ['quarter', '26 Jan 2026'],
-            ['full', '3 Jan 2026'],
-          ],
-          current,
-        ),
-      );
-    },
-    trailing: () => {},
-    about: ABOUT,
-    summaryPrefix: [],
   };
 }

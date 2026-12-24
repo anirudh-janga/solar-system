@@ -1,15 +1,16 @@
-// Mercury's page (PROC-6): 100% procedural Mercury, analytical Venus/Earth/Moon sky neighbours,
-// procedural starfield, analytical ephemeris, and compact IAU landmarks — zero static world data.
+// Mercury's world module (PROC-6): 100% procedural Mercury, analytical Venus/Earth/Moon sky
+// neighbours, procedural starfield, analytical ephemeris, and compact IAU landmarks — zero static
+// world data.
 import { PerspectiveCamera, Scene } from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import type { MoonEpochId } from '../capture/viewpoints';
+import type { MoonEpochId } from '../capture/viewpoints/types';
 import {
   computeMercuryEpoch,
   computeMercuryNeighbours,
   FIXED_EPOCH_UTC,
   MERCURY_BODY,
 } from '../core/ephemeris';
-import { MERCURY_LANDMARKS } from '../core/landmarks';
+import { MERCURY_LANDMARKS } from '../core/landmarks/mercury';
 import type { MercuryEpoch } from '../core/mercury';
 import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose, type Vec3 } from '../core/moon';
 import { EXPOSURE, MERCURY_EXPOSURE } from '../core/photometry';
@@ -18,8 +19,7 @@ import { createLabels, loadLabelFont } from '../scenes/labels';
 import { createProceduralMercury } from '../scenes/proceduralMercury';
 import { createStarMesh, loadStarField } from '../scenes/stars';
 import { siteUrl } from '../site';
-import { createDateLinks } from '../ui/toggle';
-import { placedAt, type Stage, type StageContext, type WorldUi } from './stage';
+import { placedAt, type Stage, type StageContext } from './stage';
 
 function epochParam(params: URLSearchParams): MoonEpochId | null {
   const choice = params.get('epoch');
@@ -67,7 +67,7 @@ function buildNeighbours(epoch: MercuryEpoch): {
   };
 }
 
-export async function createMercuryStage(context: StageContext): Promise<Stage> {
+export async function createStage(context: StageContext): Promise<Stage> {
   const { reversedDepth, captureId, params } = context;
   const fixedEpoch = epochParam(params);
   const listed = context.viewpoint.body;
@@ -102,8 +102,14 @@ export async function createMercuryStage(context: StageContext): Promise<Stage> 
     j2000ToScene(epoch.sunDirectionJ2000),
     neighbours.labelled,
   );
-  labels.group.visible = setup.labels;
-  if (setup.labels) labels.set(true, null);
+  const showLabels =
+    setup.labels ||
+    (captureId === null &&
+      params.has('labels') &&
+      params.get('labels') !== '0' &&
+      params.get('labels') !== 'off');
+  labels.group.visible = showLabels;
+  if (showLabels) labels.set(true, null);
   scene.add(labels.group);
 
   const camera = new PerspectiveCamera(setup.fovDeg, 1, 0.5, 1e8);
@@ -112,10 +118,6 @@ export async function createMercuryStage(context: StageContext): Promise<Stage> 
   camera.up.set(...pose.up);
   camera.lookAt(0, 0, 0);
   camera.rotateX((setup.tiltDeg * Math.PI) / 180);
-
-  const when = epoch.utc.replace('T', ' ').slice(0, 16);
-  const au = epoch.sunDistanceKm / 149_597_870.7;
-  const caption = `Mercury from Earth · ${epoch.id === 'now' ? 'now, ' : ''}${when} UTC · phase angle ${epoch.phaseAngleDeg.toFixed(1)}° · ${au.toFixed(2)} AU from the Sun · procedural WebGPU`;
 
   return {
     scene,
@@ -128,48 +130,11 @@ export async function createMercuryStage(context: StageContext): Promise<Stage> 
     landmarks: MERCURY_LANDMARKS,
     bodyToScene,
     albedoDecodedMean: null,
-    terrain: null,
-    terrainAvailable: null,
     orbitInputs: {
       gmKm3PerS2: MERCURY_BODY.gmKm3PerS2,
       sun: j2000ToScene(epoch.sunDirectionJ2000),
       albedoTexelKm: 1.8,
       earth: null,
     },
-    ui: mercuryUi(caption, fixedEpoch),
-  };
-}
-
-const ABOUT = [
-  'Procedural Mercury: 3D displaced heavily cratered crust featuring Caloris Planitia & surrounding Caloris Montes, antipodal chaotic terrain, Rembrandt & Beethoven basins, Borealis Planitia smooth volcanic plains, tectonic lobate scarps, dark Low-Reflectance Material (LRM) patches, and bright-rayed young craters (Debussy, Kuiper, Hokusai, Degas).',
-  'Lighting & photometry: sunlit by our analytical J2000 ephemeris with MESSENGER-fitted Hapke scattering (Mallama & Hilton, 2018) and exposure scaled for Mercury’s intense inner-system sunlight.',
-  'Sky neighbours: Venus, Earth, and the Moon placed analytically in Mercury’s sky at their true apparent magnitudes; Stars ×100,000 lifts them alongside the procedural Milky Way.',
-  'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
-];
-
-function mercuryUi(caption: string, fixedEpoch: MoonEpochId | null): WorldUi {
-  const current =
-    fixedEpoch === 'first-quarter-2026-01'
-      ? 'quarter'
-      : fixedEpoch === 'full-2026-01'
-        ? 'full'
-        : null;
-  return {
-    caption,
-    leading: (row) => {
-      row.append(
-        createDateLinks(
-          [
-            [null, 'Now'],
-            ['quarter', '26 Jan 2026'],
-            ['full', '3 Jan 2026'],
-          ],
-          current,
-        ),
-      );
-    },
-    trailing: () => {},
-    about: ABOUT,
-    summaryPrefix: [],
   };
 }

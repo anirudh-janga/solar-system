@@ -5,7 +5,7 @@
 // the hit gives that pixel's longitude, latitude, μ0, μ and phase angle. The shading formula is
 // the one the app's TSL must mirror: core/hapke.ts, which is unit-tested on its own.
 import type { PNG } from 'pngjs';
-import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints.ts';
+import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints/types.ts';
 import { hapke, type HapkeParameters } from '../../src/core/hapke.ts';
 import { mallamaHiltonFullV } from '../../src/core/marsPhotometry.ts';
 import { mercuryV } from '../../src/core/mercuryPhotometry.ts';

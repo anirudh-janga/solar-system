@@ -1,7 +1,7 @@
 // Named lunar impact structures for CPU terrain displacement. Coordinates and diameters come
 // from the compact IAU catalogue; morphology is intentionally lightweight and allocation-free
 // at evaluation time.
-import { MOON_LANDMARKS } from './landmarks';
+import { MOON_LANDMARKS } from './landmarks/moon';
 import { dirFromLonLatDeg, smoothstepCpu } from './proceduralNoiseCpu';
 
 export const MOON_REFERENCE_RADIUS_KM = 1737.4;

@@ -1,5 +1,5 @@
 import type { CaptureReport } from '../../src/capture/protocol.ts';
-import type { Viewpoint } from '../../src/capture/viewpoints.ts';
+import type { Viewpoint } from '../../src/capture/viewpoints/types.ts';
 
 export type Ready = Extract<CaptureReport, { status: 'ready' }>;
 
