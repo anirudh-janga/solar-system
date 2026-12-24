@@ -3,6 +3,8 @@ import {
   circularSpeedKmS,
   groundDistance,
   horizonDip,
+  moonOrbitMinimumHeightKm,
+  moonOrbitStartHeightKm,
   orbitFrom,
   orbitAlongView,
   orbitHeading,
@@ -76,6 +78,34 @@ describe('random orbits', () => {
       expect(o.u[0] * o.v[0] + o.u[1] * o.v[1] + o.u[2] * o.v[2]).toBeCloseTo(0, 12);
       expect(Math.abs(o.omega * o.radiusKm)).toBeCloseTo(circularSpeedKmS(GM, o.radiusKm), 12);
     }
+  });
+
+  it('can seed Moon flights across the requested 75 to 150 km height range', () => {
+    let lowest = Infinity;
+    let highest = -Infinity;
+    for (let seed = 1; seed < 100; seed++) {
+      const orbit = randomOrbit(seededRandom(seed), R, GM, 75, sun, [8, 35], 150);
+      const height = orbit.radiusKm - R;
+      lowest = Math.min(lowest, height);
+      highest = Math.max(highest, height);
+      expect(height).toBeGreaterThanOrEqual(75);
+      expect(height).toBeLessThanOrEqual(150);
+    }
+    expect(lowest).toBeLessThan(80);
+    expect(highest).toBeGreaterThan(145);
+  });
+});
+
+describe('Moon orbit controls', () => {
+  it('keeps at least 25 km above reference and 10 km above the highest terrain', () => {
+    expect(moonOrbitMinimumHeightKm(10)).toBe(25);
+    expect(moonOrbitMinimumHeightKm(24)).toBe(34);
+  });
+
+  it('starts distant views at 100 km while preserving closer heights above the safe floor', () => {
+    expect(moonOrbitStartHeightKm(900, 25)).toBe(100);
+    expect(moonOrbitStartHeightKm(60, 25)).toBe(60);
+    expect(moonOrbitStartHeightKm(15, 25)).toBe(25);
   });
 });
 

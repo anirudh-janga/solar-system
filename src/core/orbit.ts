@@ -17,6 +17,23 @@ export function horizonDip(radiusKm: number, heightKm: number): number {
 /** The horizon's place on screen: this fraction of the half-height above the centre. */
 export const HORIZON_ABOVE_CENTRE = 0.35;
 
+/** Moon flight defaults and safety margins, in km above the reference radius. */
+export const MOON_ORBIT_DEFAULT_HEIGHT_KM = 100;
+export const MOON_ORBIT_MIN_HEIGHT_KM = 25;
+export const MOON_ORBIT_TERRAIN_CLEARANCE_KM = 10;
+export const MOON_SEEDED_ORBIT_MIN_HEIGHT_KM = 75;
+export const MOON_SEEDED_ORBIT_MAX_HEIGHT_KM = 150;
+
+/** Moon orbit floor: at least 25 km above reference and 10 km above its highest point. */
+export function moonOrbitMinimumHeightKm(highestPointKm: number): number {
+  return Math.max(MOON_ORBIT_MIN_HEIGHT_KM, highestPointKm + MOON_ORBIT_TERRAIN_CLEARANCE_KM);
+}
+
+/** Keep a closer Moon view; from farther away, start the Orbit button flight at 100 km. */
+export function moonOrbitStartHeightKm(currentHeightKm: number, minimumHeightKm: number): number {
+  return Math.max(minimumHeightKm, Math.min(currentHeightKm, MOON_ORBIT_DEFAULT_HEIGHT_KM));
+}
+
 /** How far the view's centre looks below the local horizontal, radians, for that framing. */
 export function viewDepression(radiusKm: number, heightKm: number, fovRad: number): number {
   return horizonDip(radiusKm, heightKm) + Math.atan(HORIZON_ABOVE_CENTRE * Math.tan(fovRad / 2));
@@ -96,9 +113,9 @@ const unit = (a: Vec3): Vec3 => {
 
 /**
  * A random circular orbit: a random plane (its normal uniform on the sphere), a random height
- * between `minHeightKm` and 1.5 times it, and a start over ground where the Sun is between
- * `sunElevationDeg` above the horizon, so the relief shows. `sun` is the unit direction to the
- * Sun in the same frame.
+ * between `minHeightKm` and `maxHeightKm` (defaulting to 1.5 times the minimum), and a start over
+ * ground where the Sun is between `sunElevationDeg` above the horizon, so the relief shows. `sun`
+ * is the unit direction to the Sun in the same frame.
  */
 export function randomOrbit(
   random: () => number,
@@ -107,8 +124,9 @@ export function randomOrbit(
   minHeightKm: number,
   sun: Vec3,
   sunElevationDeg: readonly [number, number] = [8, 35],
+  maxHeightKm: number = minHeightKm * 1.5,
 ): Orbit {
-  const height = minHeightKm * (1 + 0.5 * random());
+  const height = minHeightKm + (maxHeightKm - minHeightKm) * random();
   const radiusKm = moonRadiusKm + height;
   for (let attempt = 0; attempt < 1000; attempt++) {
     const z = 2 * random() - 1;

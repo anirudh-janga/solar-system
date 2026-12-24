@@ -133,7 +133,7 @@ const ABOUT = [
   'Lighting & photometry: sunlit by our analytical J2000 ephemeris with Sato et al. (2014) Hapke scattering and earthshine reflected from Earth onto the lunar night side. Earthshine: boosted lifts Earth’s light on the night side by 13 stops so it reads beside the sunlit Moon.',
   'Procedural Earth: continents, oceans with solar specular glint, polar ice caps, swirling procedural clouds, and a Rayleigh blue atmospheric limb halo with warm twilight scatter — generated live for any date.',
   'Stars: deterministic procedural Milky Way and ~8,500 blackbody-coloured stars anchored by iconic bright constellations, rendered in a single instanced WebGPU draw call.',
-  'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon.',
+  'Moving: drag to orbit, pinch or scroll to zoom, and drag two fingers up (mouse: right-drag or shift-drag) to tilt toward the horizon. Orbit starts at 100 km from a distant view, keeps a closer height and heading, and zooms down to at least 25 km above reference and 10 km above the highest terrain. Seeded flights range from 75–150 km.',
 ];
 
 function moonUi(options: {
