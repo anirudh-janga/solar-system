@@ -1,5 +1,7 @@
 // Orientation from the catalogue's IAU rotation models: pole, prime meridian and sub-solar latitude.
 import { getBody, semiAxesKm, type BodyId } from './bodies';
+import type { Mat3Rows } from './moon';
+import { poleAndMeridian } from './timeline';
 import { requireDirection, requireFinite, requireInRange } from './validate';
 
 const DEG = Math.PI / 180;
@@ -45,6 +47,19 @@ export function writePoleAndMeridianDeg(
   out[offset + 1] = dec;
   out[offset + 2] = meridian;
   return true;
+}
+
+/**
+ * The rotation from J2000 equatorial axes to the body's own (+x at longitude 0, +z north), as rows.
+ * Throws if the body has no IAU model or the time is not finite.
+ */
+export function orientationJ2000(id: BodyId, tdbSeconds: number): Mat3Rows {
+  const angles = new Float64Array(3);
+  if (!writePoleAndMeridianDeg(id, tdbSeconds, angles, 0)) {
+    throw new Error(`"${id}" has no rotation model`);
+  }
+  const [ra = NaN, dec = NaN, meridian = NaN] = angles;
+  return poleAndMeridian(ra, dec, meridian);
 }
 
 /** Unit vector to the north pole, J2000 equatorial; null where no pole is known. Throws on a bad time. */
