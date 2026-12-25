@@ -1,0 +1,92 @@
+{
+  "about": "Published values for what test/fixtures/body-constants.json (NAIF and JPL files) does not cover, as printed: sizes under diametersKm are full axes, not radii. readFrom says what was actually opened on 2026-12-24; a value read from Wikipedia was not checked in the paper it cites.",
+  "hygiea": {
+    "source": "Vernazza et al. 2021, A&A 654, A56",
+    "readFrom": "https://en.wikipedia.org/wiki/10_Hygiea",
+    "diametersKm": [450, 430, 424],
+    "poleEclipticLonLatDeg": [306, -29],
+    "poleUncertaintyDeg": 3,
+    "periodHours": 13.82559
+  },
+  "67p": {
+    "source": "ESA Rosetta comet vital statistics, 2015",
+    "readFrom": "https://en.wikipedia.org/wiki/67P/Churyumov%E2%80%93Gerasimenko",
+    "geometricAlbedo": 0.06
+  },
+  "arrokoth": {
+    "source": "Porter et al. 2024 (axes, pole); Buie et al. 2020 (period); Hofgartner et al. 2021 (albedo)",
+    "readFrom": "https://en.wikipedia.org/wiki/486958_Arrokoth",
+    "diametersKm": [34.546, 19.838, 13.822],
+    "poleRaDecDeg": [319.37, -25.588],
+    "periodHours": 15.938,
+    "geometricAlbedo": 0.21
+  },
+  "eris": {
+    "source": "Sicardy et al. 2011, Nature 478, 493 (radius, albedo); Holler et al. 2021, arXiv:2009.13733 (system mass); Szakáts et al. 2022 (period)",
+    "readFrom": "https://en.wikipedia.org/wiki/Eris_(dwarf_planet)",
+    "diametersKm": [2326, 2326, 2326],
+    "massKg": 1.6466e22,
+    "periodHours": 378.864,
+    "geometricAlbedo": 0.96
+  },
+  "haumea": {
+    "source": "Ortiz et al. 2017, Nature 550, 219 (semi-axes 1161, 852, 513 km; ring pole; albedo); Proudfoot et al. 2024 (system mass)",
+    "readFrom": "https://arxiv.org/abs/2006.03113 (paper); mass and period from https://en.wikipedia.org/wiki/Haumea",
+    "diametersKm": [2322, 1704, 1026],
+    "poleRaDecDeg": [285.1, -10.6],
+    "massKg": 3.952e21,
+    "periodHours": 3.915341,
+    "geometricAlbedo": 0.51
+  },
+  "makemake": {
+    "source": "Brown 2013, ApJ Letters 767, L7 (pole-on solution)",
+    "readFrom": "https://arxiv.org/abs/1304.1041 (abstract)",
+    "diametersKm": [1434, 1434, 1422],
+    "geometricAlbedo": 0.81
+  },
+  "sedna": {
+    "source": "Pál et al. 2012, A&A 541, L6",
+    "readFrom": "https://arxiv.org/abs/1204.0899 (abstract)",
+    "diametersKm": [995, 995, 995],
+    "geometricAlbedo": 0.32
+  },
+  "saturnSatelliteAlbedos": {
+    "source": "Verbiscer et al. 2007, Science 315, 815",
+    "readFrom": "The Wikipedia article on each moon; Tethys from the story brief (1.23)",
+    "mimas": 0.962,
+    "enceladus": 1.375,
+    "tethys": 1.229,
+    "dione": 0.998,
+    "rhea": 0.949
+  },
+  "nssdcAlbedos": {
+    "source": "NASA NSSDC planetary fact sheets, geometric albedo",
+    "readFrom": "https://nssdc.gsfc.nasa.gov/planetary/factsheet/",
+    "mercury": 0.142,
+    "venus": 0.689,
+    "earth": 0.434,
+    "moon": 0.12,
+    "mars": 0.17,
+    "phobos": 0.07,
+    "deimos": 0.08,
+    "jupiter": 0.538,
+    "io": 0.62,
+    "europa": 0.68,
+    "ganymede": 0.44,
+    "callisto": 0.19,
+    "saturn": 0.499,
+    "titan": 0.22,
+    "hyperion": 0.3,
+    "iapetus": [0.05, 0.5],
+    "uranus": 0.488,
+    "miranda": 0.32,
+    "ariel": 0.39,
+    "umbriel": 0.21,
+    "titania": 0.27,
+    "oberon": 0.23,
+    "neptune": 0.442,
+    "triton": 0.72,
+    "pluto": 0.52,
+    "charon": 0.42
+  }
+}
