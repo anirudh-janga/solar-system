@@ -22,10 +22,8 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { hapke } from '../core/hapke';
-import type { MercuryEpoch } from '../core/mercury';
-import { j2000ToScene, type Vec3 } from '../core/moon';
-import { AU_KM, MERCURY_EXPOSURE } from '../core/photometry';
+import type { MercuryEpoch } from '../core/api/bodies';
+import { j2000ToScene, type Vec3 } from '../core/api/geometry';
 import {
   angularDistanceRad,
   craterProfileCpu,
@@ -33,7 +31,8 @@ import {
   fbm3Cpu,
   ridgedFbm3Cpu,
   smoothstepCpu,
-} from '../core/proceduralNoiseCpu';
+} from '../core/api/noise';
+import { AU_KM, hapke, MERCURY_EXPOSURE } from '../core/api/photometry';
 import { hapkeNode } from './hapkeNode';
 import { bodyToSceneMatrix4, createDisplacedBodyGeometry } from './proceduralBody';
 import {

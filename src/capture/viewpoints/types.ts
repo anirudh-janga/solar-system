@@ -1,5 +1,5 @@
 // Shared types and defaults for per-world viewpoint files (pure TypeScript, zero three.js).
-import type { MoonVantage } from '../../core/moon.ts';
+import type { MoonVantage } from '../../core/api/geometry.ts';
 
 export type HarnessSceneId =
   'empty' | 'depth-test-10m' | 'depth-test-coplanar' | 'stars' | 'stars-mirrored';

@@ -5,7 +5,8 @@
 // manifest's `j2000ToBodyFixed` is SPICE's pxform("J2000", "MOON_ME") at the epoch, row-major,
 // so body = M · j2000 and, M being a rotation, j2000 = Mᵀ · body. Scene axes come from
 // core/frames.ts. The Moon's centre is the scene origin.
-import { ICRF_TO_SCENE } from './frames';
+import { ICRF_TO_SCENE } from './frames.ts';
+import { requireFinite, requireInRange, requirePositive } from './validate.ts';
 
 export type Vec3 = readonly [number, number, number];
 export type Mat3Rows = readonly [Vec3, Vec3, Vec3];
@@ -101,6 +102,11 @@ export function moonViewPose(
   vantage: MoonVantage,
   distanceKm: number,
 ): MoonViewPose {
+  requirePositive('distanceKm', distanceKm);
+  if (vantage.kind === 'over') {
+    requireFinite('lonDeg', vantage.lonDeg);
+    requireInRange('latDeg', vantage.latDeg, -90, 90);
+  }
   const direction =
     vantage.kind === 'earth'
       ? epoch.earthDirectionJ2000

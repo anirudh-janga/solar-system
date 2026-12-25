@@ -1,8 +1,8 @@
 // Procedural Earth placement and orientation tests (PROC-4).
 import { describe, expect, it } from 'vitest';
 import { Mesh, Vector3 } from 'three/webgpu';
-import { computeMoonEpoch, EARTH_BODY, FIXED_EPOCH_UTC } from '../core/ephemeris';
-import { j2000ToScene } from '../core/moon';
+import { computeMoonEpoch, EARTH_BODY, FIXED_EPOCH_UTC } from '../core/api/bodies';
+import { j2000ToScene } from '../core/api/geometry';
 import { createEarth } from './earth';
 
 const epochs = [

@@ -8,7 +8,7 @@
 
 import { acos, clamp, exp, float, log, max, min, mix, pow, sin, sqrt, step, tan } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
-import { HAPKE_ROUGHNESS_DEG } from '../core/hapke';
+import { HAPKE_ROUGHNESS_DEG } from '../core/api/photometry';
 
 type FloatNode = Node<'float'>;
 

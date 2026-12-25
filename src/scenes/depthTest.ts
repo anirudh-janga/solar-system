@@ -1,6 +1,6 @@
 import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene } from 'three/webgpu';
 import { DEPTH_TEST_BACK, DEPTH_TEST_FRONT } from '../capture/viewpoints/types';
-import { KM } from '../core/units';
+import { KM } from '../core/api/geometry';
 
 function quad(size: number, [r, g, b]: readonly number[]): Mesh {
   // Unlit, so the colour on screen depends on which quad won the depth test and nothing else.

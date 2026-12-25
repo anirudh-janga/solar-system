@@ -4,11 +4,10 @@
 import { PerspectiveCamera, Scene } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import type { MoonEpochId } from '../capture/viewpoints/types';
-import { computeMarsEpoch, FIXED_EPOCH_UTC, MARS_BODY } from '../core/ephemeris';
+import { computeMarsEpoch, FIXED_EPOCH_UTC, MARS_BODY, type MarsEpoch } from '../core/api/bodies';
+import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose } from '../core/api/geometry';
+import { neighbourPose } from '../core/api/marsSky';
 import { MARS_LANDMARKS } from '../core/landmarks/mars';
-import type { MarsEpoch } from '../core/mars';
-import { neighbourPose } from '../core/marsMoons';
-import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose } from '../core/moon';
 import { createLabels, loadLabelFont } from '../scenes/labels';
 import { createProceduralMars } from '../scenes/proceduralMars';
 import { createProceduralMarsMoons } from '../scenes/proceduralMarsMoons';

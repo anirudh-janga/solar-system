@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from 'three/webgpu';
-import { circularSpeedKmS, viewDepression, type Orbit } from '../core/orbit';
+import { circularSpeedKmS, viewDepression, type Orbit } from '../core/api/orbit';
 
 // Layout of OrbitFlight.state. Every per-frame number lives in it (CLAUDE.md, frame loop).
 /** Angle travelled = time (ms) · RATE + OFFSET, radians. */

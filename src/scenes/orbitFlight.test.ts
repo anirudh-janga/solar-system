@@ -6,7 +6,7 @@ import {
   randomOrbit,
   seededRandom,
   viewDepression,
-} from '../core/orbit';
+} from '../core/api/orbit';
 import { OrbitFlight } from './orbitFlight';
 
 const R = 1737.4;

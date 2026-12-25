@@ -1,6 +1,7 @@
 // Orbit mode (docs/stories/SS-11b.md): a real circular orbit around the Moon, above the terrain
 // safety floor, looking ahead along the track with the horizon in view.
 // Pure maths, no three.js.
+import { requireDirection, requireInRange, requirePositive } from './validate';
 
 export type Vec3 = readonly [number, number, number];
 
@@ -136,6 +137,11 @@ export function randomOrbit(
   sunElevationDeg: readonly [number, number] = [8, 35],
   maxHeightKm: number = minHeightKm * 1.5,
 ): Orbit {
+  requirePositive('moonRadiusKm', moonRadiusKm);
+  requirePositive('gmKm3PerS2', gmKm3PerS2);
+  requirePositive('minHeightKm', minHeightKm);
+  requireInRange('maxHeightKm', maxHeightKm, minHeightKm, Number.MAX_VALUE);
+  requireDirection('sun', sun);
   const height = minHeightKm + (maxHeightKm - minHeightKm) * random();
   const radiusKm = moonRadiusKm + height;
   for (let attempt = 0; attempt < 1000; attempt++) {
@@ -208,9 +214,19 @@ export function orbitHeading(
   gmKm3PerS2: number,
   heightKm: number,
 ): Orbit {
+  requireDirection('up', up);
+  requirePositive('moonRadiusKm', moonRadiusKm);
+  requirePositive('gmKm3PerS2', gmKm3PerS2);
+  requirePositive('heightKm', heightKm);
   const u = unit(up);
   const along = dot(heading, u);
-  const v = unit([heading[0] - along * u[0], heading[1] - along * u[1], heading[2] - along * u[2]]);
+  const surface: Vec3 = [
+    heading[0] - along * u[0],
+    heading[1] - along * u[1],
+    heading[2] - along * u[2],
+  ];
+  requireDirection('the part of heading along the surface', surface);
+  const v = unit(surface);
   const radiusKm = moonRadiusKm + heightKm;
   const omega = circularSpeedKmS(gmKm3PerS2, radiusKm) / radiusKm;
   return { radiusKm, u, v, theta0: 0, omega };

@@ -1,5 +1,9 @@
 # Working in this repo
 
+Design rules for modules, APIs, data hiding and validation are in `AGENTS.md`, and apply to every change:
+
+@AGENTS.md
+
 The procedural architecture and delivery plan is `docs/procedural-plan.md`, with stories `docs/stories/PROC-1.md` through `PROC-7.md`. Historical static-asset stories (`SS-1`..`SS-27`) remain in `docs/stories/` for reference.
 
 ## Direction
@@ -17,11 +21,11 @@ The procedural architecture and delivery plan is `docs/procedural-plan.md`, with
 
 - three.js `WebGPURenderer`, shaders in TSL, TypeScript (strict), Vite, Vitest.
 - WebGPU only. The app refuses to run on the WebGL 2 fallback or a software adapter. `?software` allows a software adapter, for headless captures only.
-- `src/core/` is pure TypeScript and must not import three.js (enforced by lint and by `test/core-boundary.test.ts`). Pure math, analytical ephemeris, orbits, geodesy, photometry, procedural starfields, and landmarks live there.
+- `src/core/` is pure TypeScript and must not import three.js (enforced by lint and by `test/core-boundary.test.ts`). Pure math, analytical ephemeris, orbits, geodesy, photometry, procedural starfields, and landmarks live there. Code outside it imports only `src/core/api/<area>` and `src/core/landmarks/<id>`, also enforced by lint.
 - Units are kilometres. Every renderer option goes through `createRenderer` in `src/gpu/renderer.ts`.
 - Draw the scene through the `RenderPipeline` scene pass in `src/main.ts`, never `renderer.render()`. In three r184 the default path draws into an intermediate target with 24-bit depth even under reversed-Z.
 - In TSL, `select` and `If` compile to branches, and derivatives inside a branch (`dFdx`, `dFdy`, and implicit ones in `texture()`) are undefined in WGSL: SwiftShader silently returns zero. Evaluate every derivative and texture sample into a `.toVar()` before any `select`, and prefer branch-free `mix`/`step`/`smoothstep`.
-- Brightness goes through `core/photometry.ts`: display = exposure · I/F / r_AU², no tone mapping. Stars use the same exposure. Never add ambient light.
+- Brightness goes through `core/api/photometry.ts`: display = exposure · I/F / r_AU², no tone mapping. Stars use the same exposure. Never add ambient light.
 - The frame loop allocates nothing. `npm run alloc` fails on any sampled allocation from `src/` on the frame path. Fractional numbers stored in captured variables allocate in V8: keep per-frame numeric state in typed arrays.
 
 ## Commands
