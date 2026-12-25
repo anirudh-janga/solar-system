@@ -3,7 +3,7 @@
 // differs, and exits non-zero if any viewpoint is over tolerance, missing, or new.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
-import { viewpoints } from '../../src/capture/viewpoints.ts';
+import { loadViewpointsNode } from '../../src/capture/viewpoints/node.ts';
 import { compareImages, TOLERANCE } from './compare.ts';
 import { baselinesDir, capturesDir, diffPath, pngPath, sidecarPath } from './paths.ts';
 
@@ -16,7 +16,8 @@ function readSidecar(dir: string, id: string): Sidecar | null {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Sidecar) : null;
 }
 
-function main(): number {
+async function main(): Promise<number> {
+  const viewpoints = await loadViewpointsNode();
   const requested = process.argv.slice(2);
   // Negative controls stage a fault on purpose and are never baselined.
   const known = viewpoints.filter((v) => !v.negativeControl).map((v) => v.id);
@@ -83,4 +84,10 @@ function main(): number {
   return failures === 0 ? 0 : 1;
 }
 
-process.exit(main());
+main().then(
+  (code) => process.exit(code),
+  (error: unknown) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  },
+);

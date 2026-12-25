@@ -1,23 +1,32 @@
-// What a world's page hands the shared app (src/main.ts): its scene, camera and the inputs orbit
-// mode, the labels and the controls need. One module per world builds it (worlds/moon.ts,
-// worlds/mars.ts), loaded only on that world's page (docs/stories/SS-13.md).
-import { PerspectiveCamera, type Scene, type UniformNode } from 'three/webgpu';
-import type { CameraPose, Viewpoint } from '../capture/viewpoints';
+// What a world module hands the shared shell (src/main.ts): its scene, camera, bounds,
+// orbit rules, labels, and optional per-frame update hook. One module per world builds it
+// (src/worlds/<id>.ts), loaded lazily as its own chunk via src/worlds/registry.ts.
+import { Object3D, PerspectiveCamera, Scene, type UniformNode } from 'three/webgpu';
+import type { CameraPose, Viewpoint } from '../capture/viewpoints/types';
 import type { Labels, Landmark } from '../scenes/labels';
 import { siteUrl } from '../site';
 
-/** A world's own part of the controls panel. */
-export interface WorldUi {
-  /** The first line: what is shown, and when. */
-  readonly caption: string;
-  /** Adds the world's own links and switches before the shared ones (stars, orbit, labels). */
-  readonly leading: (row: HTMLElement, notes: HTMLElement) => void;
-  /** Adds the world's own links after the shared ones. */
-  readonly trailing: (row: HTMLElement, notes: HTMLElement) => void;
-  /** "About this view", a paragraph each. */
-  readonly about: readonly string[];
-  /** Shown before "About this view" in its summary (the Moon's gap key). */
-  readonly summaryPrefix: readonly (string | Node)[];
+export type WorldId = string;
+
+/** Pure, independently importable metadata for a world (zero three.js imports). */
+export interface WorldMeta {
+  readonly id: WorldId;
+  readonly title: string;
+  readonly defaultViewpointId: string;
+  readonly ariaLabel?: string;
+  readonly defaultPose?: CameraPose;
+}
+
+/** Per-world orbit and zoom behaviour, replacing world-name switches in main.ts. */
+export interface OrbitRules {
+  /** Use altitude-scaled manual zoom instead of OrbitControls' built-in zoom. */
+  readonly altitudeZoom: boolean;
+  /** Fixed minimum clearance above the surface (km), or null to use the sharpness-based floor. */
+  readonly minClearanceHeightKm: number | null;
+  /** Preferred start height (km) when entering orbit from a distant view; null keeps current height. */
+  readonly startHeightKm: number | null;
+  /** Fixed [minKm, maxKm] height range for seeded orbits; null uses the sharpness-based range. */
+  readonly seededHeightRangeKm: readonly [number, number] | null;
 }
 
 export interface Stage {
@@ -32,9 +41,6 @@ export interface Stage {
   /** The page's exposure over core/photometry.ts's EXPOSURE (Mercury's, W7); 1 if absent. */
   readonly exposureScale?: number;
   readonly albedoDecodedMean: number | null;
-  /** Legacy streamed terrain fields (always null in procedural mode). */
-  readonly terrain: null;
-  readonly terrainAvailable: null;
   /**
    * What orbit mode needs: the world's GM and the Sun's direction (scene), the optional albedo
    * texel size for sharpness-based orbit floors, and Earth's centre (scene, km) for the earthrise
@@ -46,12 +52,19 @@ export interface Stage {
     readonly albedoTexelKm?: number | null;
     readonly earth: readonly [number, number, number] | null;
   } | null;
+  /** Optional world-specific orbit and manual zoom rules. */
+  readonly orbitRules?: OrbitRules;
   /** Landmark labels (docs/stories/SS-15.md), and the landmarks with the body-to-scene rotation. */
   readonly labels: Labels | null;
   readonly landmarks: readonly Landmark[];
   readonly bodyToScene: readonly number[] | null;
-  /** The world's controls; null for the harness's plain scenes. */
-  readonly ui: WorldUi | null;
+  /**
+   * Optional allocation-free per-frame update hook. `clock` is a host-owned Float64Array
+   * allocated once at setup (see ClockSlots in host.ts).
+   */
+  frame?(clock: Float64Array): void;
+  /** Optional resource cleanup when switching worlds or tearing down. */
+  dispose?(): void;
 }
 
 /** What building a stage needs from the app. */
@@ -62,6 +75,69 @@ export interface StageContext {
   /** `?capture=<id>`, or null in interactive use. */
   readonly captureId: string | null;
   readonly params: URLSearchParams;
+}
+
+export interface WorldBounds {
+  readonly radiusKm: number;
+  readonly highestPointKm: number;
+}
+
+export interface WorldFrameOut {
+  /** Pre-allocated scratch storage owned by the host so update() never allocates. */
+  readonly values: Float64Array;
+}
+
+/**
+ * Frozen lazy world factory contract for new worlds. Host owns camera, clock slots,
+ * focus, request and ready flags; build(context) returns the scene group, bounds,
+ * allocation-free update(clock, out) and dispose().
+ */
+export interface WorldBuildResult {
+  readonly group: Object3D;
+  readonly bounds: WorldBounds;
+  update(clock: Float64Array, out: WorldFrameOut): void;
+  dispose(): void;
+}
+
+export interface WorldFactory {
+  readonly meta: WorldMeta;
+  build(context: StageContext): Promise<WorldBuildResult>;
+}
+
+/** Shape a world module (`src/worlds/<id>.ts`) may export. */
+export interface WorldModule {
+  readonly createStage?: (context: StageContext) => Promise<Stage>;
+  readonly factory?: WorldFactory;
+}
+
+/** Adapts a `WorldFactory` to the host `Stage` interface using host-allocated frame scratch. */
+export async function wrapWorldFactory(
+  factory: WorldFactory,
+  context: StageContext,
+): Promise<Stage> {
+  const built = await factory.build(context);
+  const scene = new Scene();
+  scene.add(built.group);
+  const camera = createCamera(context.viewpoint.camera ?? factory.meta.defaultPose ?? null);
+  const out: WorldFrameOut = { values: new Float64Array(8) };
+  return {
+    scene,
+    camera,
+    radiusKm: built.bounds.radiusKm,
+    highestPointKm: built.bounds.highestPointKm,
+    starExposure: null,
+    albedoDecodedMean: null,
+    orbitInputs: null,
+    labels: null,
+    landmarks: [],
+    bodyToScene: null,
+    frame(clock: Float64Array): void {
+      built.update(clock, out);
+    },
+    dispose(): void {
+      built.dispose();
+    },
+  };
 }
 
 export async function loadJson<T>(path: string): Promise<T> {

@@ -1,5 +1,5 @@
 import { Color, Mesh, MeshBasicNodeMaterial, PlaneGeometry, Scene } from 'three/webgpu';
-import { DEPTH_TEST_BACK, DEPTH_TEST_FRONT } from '../capture/viewpoints';
+import { DEPTH_TEST_BACK, DEPTH_TEST_FRONT } from '../capture/viewpoints/types';
 import { KM } from '../core/units';
 
 function quad(size: number, [r, g, b]: readonly number[]): Mesh {

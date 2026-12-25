@@ -1,23 +1,48 @@
-// Fails the build when the initial JavaScript exceeds the budget in README "Budgets".
-// Brotli at maximum quality approximates what a CDN serves.
-import { readdirSync, readFileSync } from 'node:fs';
+// Fails the build when any route's initial JavaScript exceeds the 400 KB brotli budget.
+// Reads dist/.vite/manifest.json so shared static chunks are counted once per route and
+// lazy sibling worlds are never charged to another route.
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { brotliCompressSync, constants } from 'node:zlib';
+import { analyzeBundle, BUDGET_BYTES } from './bundle-size.ts';
 
-const BUDGET_BYTES = 400 * 1024;
-const assets = join(import.meta.dirname, '..', 'dist', 'assets');
+const distDir = join(import.meta.dirname, '..', 'dist');
+const manifestPath = join(distDir, '.vite', 'manifest.json');
+const indexPath = join(distDir, 'index.html');
 
-let total = 0;
-for (const file of readdirSync(assets).filter((f) => f.endsWith('.js'))) {
-  const size = brotliCompressSync(readFileSync(join(assets, file)), {
-    params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
-  }).length;
-  total += size;
-  console.log(`${file}: ${(size / 1024).toFixed(1)} KB brotli`);
+if (!existsSync(manifestPath)) {
+  console.error(`Missing Vite manifest at ${manifestPath}. Run \`npm run build\` first.`);
+  process.exit(1);
 }
 
-const verdict = total <= BUDGET_BYTES ? 'within' : 'OVER';
+const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+const entryHtml = existsSync(indexPath) ? readFileSync(indexPath, 'utf8') : '';
+
+const result = analyzeBundle(manifest, (file) => readFileSync(join(distDir, file)), {
+  budgetBytes: BUDGET_BYTES,
+  entryHtml,
+});
+
+for (const route of result.routes) {
+  const verdict = route.ok ? 'within' : 'OVER';
+  console.log(
+    `route ?world=${route.route}: ${(route.bytes / 1024).toFixed(1)} KB (${route.bytes} B) of ${route.budgetBytes / 1024} KB budget (${verdict})`,
+  );
+  for (const f of route.files) {
+    console.log(`  ${f.file}: ${(f.bytes / 1024).toFixed(1)} KB brotli`);
+  }
+  if (route.inlineJsBytes > 0) {
+    console.log(`  <inline>: ${(route.inlineJsBytes / 1024).toFixed(1)} KB brotli`);
+  }
+}
+
 console.log(
-  `total: ${(total / 1024).toFixed(1)} KB of ${BUDGET_BYTES / 1024} KB budget (${verdict})`,
+  `total (all emitted JS, informational): ${(result.totalUniqueBytes / 1024).toFixed(1)} KB (${result.totalUniqueBytes} B)`,
 );
-if (total > BUDGET_BYTES) process.exit(1);
+
+if (result.unlistedEarlyImports.length > 0) {
+  for (const issue of result.unlistedEarlyImports) {
+    console.error(`ERROR: ${issue}`);
+  }
+}
+
+if (!result.ok) process.exit(1);
