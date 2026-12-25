@@ -1,5 +1,5 @@
 import type { WebGPURenderer } from 'three/webgpu';
-import { FrameStats, type Percentiles } from '../core/frameStats';
+import { FrameStats, type Percentiles } from '../core/api/platform';
 import { BUILD_ID } from './errors';
 
 /** Redraw twice a second. The overlay allocates when it redraws; the frame path never does. */

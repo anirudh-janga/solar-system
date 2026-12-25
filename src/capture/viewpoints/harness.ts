@@ -1,5 +1,5 @@
 // Plain harness viewpoints (clear, depth-buffer precision, and starfield checks).
-import { raDecToScene } from '../../core/frames.ts';
+import { raDecToScene } from '../../core/api/geometry.ts';
 import {
   DEPTH_TEST_BACK,
   DEPTH_TEST_FRONT,

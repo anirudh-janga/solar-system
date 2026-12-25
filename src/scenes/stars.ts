@@ -21,8 +21,7 @@ import {
   varying,
   vec4,
 } from 'three/tsl';
-import { generateStarField } from '../core/proceduralStars';
-import { type StarField } from '../core/stars';
+import { generateStarField, type StarField } from '../core/api/stars';
 
 /**
  * Point-spread function width in CSS pixels. Fixed on screen: a star is a point at any zoom,

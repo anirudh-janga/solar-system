@@ -14,19 +14,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { CaptureReport } from './capture/protocol';
 import { findViewpoint } from './capture/viewpoints/index';
 import type { Viewpoint } from './capture/viewpoints/types';
-import { maxTiltDeg } from './core/moon';
+import { maxTiltDeg, METRE } from './core/api/geometry';
 import {
   orbitHeading,
   randomOrbit,
   seededRandom,
   sharpHeightKm,
   upAndNorth,
-  type Orbit,
   zoomHeightKm,
-} from './core/orbit';
-import { physicalStarExposure, pixelSolidAngle } from './core/photometry';
-import { decideSupport, refusalMessages, type Refusal } from './core/support';
-import { METRE } from './core/units';
+  type Orbit,
+} from './core/api/orbit';
+import { physicalStarExposure, pixelSolidAngle } from './core/api/photometry';
+import { decideSupport, refusalMessages, type Refusal } from './core/api/platform';
 import { installErrorReporting, watchDevice } from './debug/errors';
 import { DebugOverlay } from './debug/overlay';
 import { describeAdapter, logAdapter, probeAdapter, requestDevice } from './gpu/adapter';

@@ -4,16 +4,22 @@
 import { PerspectiveCamera, Scene, Vector3 } from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import type { MoonEpochId } from '../capture/viewpoints/types';
-import { computeMoonEpoch, EARTH_BODY, FIXED_EPOCH_UTC, MOON_BODY } from '../core/ephemeris';
-import { MOON_LANDMARKS } from '../core/landmarks/moon';
-import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose, type MoonEpoch } from '../core/moon';
+import {
+  computeMoonEpoch,
+  EARTH_BODY,
+  FIXED_EPOCH_UTC,
+  MOON_BODY,
+  type MoonEpoch,
+} from '../core/api/bodies';
+import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose } from '../core/api/geometry';
 import {
   MOON_ORBIT_DEFAULT_HEIGHT_KM,
   MOON_SEEDED_ORBIT_MAX_HEIGHT_KM,
   MOON_SEEDED_ORBIT_MIN_HEIGHT_KM,
   moonOrbitMinimumHeightKm,
-} from '../core/orbit';
-import { EARTHSHINE_BOOST_STOPS, earthshineFactor } from '../core/photometry';
+} from '../core/api/orbit';
+import { EARTHSHINE_BOOST_STOPS, earthshineFactor } from '../core/api/photometry';
+import { MOON_LANDMARKS } from '../core/landmarks/moon';
 import { createEarth, EARTH_DISC_IOVERF } from '../scenes/earth';
 import { createLabels, loadLabelFont } from '../scenes/labels';
 import { createProceduralMoon } from '../scenes/proceduralMoon';

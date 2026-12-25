@@ -20,8 +20,9 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { j2000ToScene, type MoonEpoch, type Vec3 } from '../core/moon';
-import { displayValue } from '../core/photometry';
+import type { MoonEpoch } from '../core/api/bodies';
+import { j2000ToScene, type Vec3 } from '../core/api/geometry';
+import { displayValue } from '../core/api/photometry';
 import { createAtmosphereMesh } from './proceduralBody';
 import { fbm3D, fresnelRim, ridgedFbm3D } from './proceduralNoise';
 
