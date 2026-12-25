@@ -7,6 +7,7 @@ import {
   writeHeliocentricPositionsKm,
   type HeliocentricId,
 } from './ephemeris';
+import { writePoleAndMeridianDeg } from './rotation';
 import { createStateWriter, PLANETARY_SLICE, STATE_LENGTH } from './stateLayout';
 
 const CALLS = 50_000;
@@ -82,5 +83,15 @@ describe('allocation over repeated calls', () => {
     const state = new Float64Array(STATE_LENGTH);
     const write = createStateWriter({});
     expect(allocatedBytes((t) => write(t, state))).toBe(0);
+  });
+
+  it('is 0 B for writePoleAndMeridianDeg', () => {
+    const out = new Float64Array(3);
+    // Mars and the Moon have the longest lists of periodic terms.
+    const call = (t: number): void => {
+      writePoleAndMeridianDeg('mars', t, out, 0);
+      writePoleAndMeridianDeg('moon', t, out, 0);
+    };
+    expect(allocatedBytes(call)).toBe(0);
   });
 });

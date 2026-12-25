@@ -252,7 +252,10 @@ describe('sub-solar latitude', () => {
     // Horizons shows the planet as seen from Earth: as it was one light time earlier.
     const t = tdbSecondsFromUtcMs(Date.parse(c.utc)) - c.earthRangeAu * LIGHT_SECONDS_PER_AU;
     const km = position(id, t);
-    const latitude = planetodeticLatitudeDeg(id, subSolarLatitudeDeg(id, t, km)!);
+    const latitude = planetodeticLatitudeDeg(
+      id,
+      subSolarLatitudeDeg(id, t, [km[0]!, km[1]!, km[2]!])!,
+    );
     expect(Math.abs(latitude - c.planetodeticLatDeg)).toBeLessThan(0.2);
 
     // Distance from the Sun, and not from the observer, sets the light a planet gets.

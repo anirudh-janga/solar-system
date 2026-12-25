@@ -4,6 +4,7 @@
 // into the renderer yet.
 import { BODY_IDS, getBody, type BodyId } from './bodies';
 import { writeHeliocentricPositionsKm, type HeliocentricId } from './ephemeris';
+import { deepFreeze } from './immutable';
 
 /** A run of positions, three numbers each, starting at `offset` in the shared array. */
 export interface StateSlice<Id extends string> {
@@ -36,15 +37,18 @@ const rest = BODY_IDS.filter((id) => !planetary.has(id));
 const satelliteIds = rest.filter((id) => id === 'pluto' || getBody(id).kind === 'satellite');
 const minorIds = rest.filter((id) => !satelliteIds.includes(id));
 
-export const PLANETARY_SLICE: StateSlice<PlanetaryId> = { ids: PLANETARY_IDS, offset: 0 };
-export const SATELLITE_SLICE: StateSlice<BodyId> = {
+export const PLANETARY_SLICE: StateSlice<PlanetaryId> = deepFreeze({
+  ids: PLANETARY_IDS,
+  offset: 0,
+});
+export const SATELLITE_SLICE: StateSlice<BodyId> = deepFreeze({
   ids: satelliteIds,
   offset: PLANETARY_IDS.length * 3,
-};
-export const MINOR_SLICE: StateSlice<BodyId> = {
+});
+export const MINOR_SLICE: StateSlice<BodyId> = deepFreeze({
   ids: minorIds,
   offset: SATELLITE_SLICE.offset + satelliteIds.length * 3,
-};
+});
 /** Length of the shared array. */
 export const STATE_LENGTH = MINOR_SLICE.offset + minorIds.length * 3;
 

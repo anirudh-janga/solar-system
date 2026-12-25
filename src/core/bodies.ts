@@ -8,6 +8,9 @@
 // Values are transcribed from SOURCES and checked by bodies.test.ts against
 // test/fixtures/body-constants.json (the published files) and body-literature.json (papers).
 
+import { buildCatalogue } from './catalogue';
+import { deepFreeze } from './immutable';
+
 const SOURCES = {
   pck: 'NAIF pck00011.tpc (IAU 2015 report, Archinal et al. 2018)',
   gm: 'NAIF gm_de440.tpc',
@@ -202,7 +205,7 @@ function body({ peak, ...rest }: BodyInput): BodyDescriptor {
   };
 }
 
-const CATALOGUE: readonly BodyDescriptor[] = [
+const CATALOGUE = buildCatalogue([
   body({
     id: 'sun',
     name: 'Sun',
@@ -1189,17 +1192,17 @@ const CATALOGUE: readonly BodyDescriptor[] = [
     sources: { shape: 'pal2012', gm: null, spin: 'sbdb', albedo: 'pal2012' },
     note: 'Radius from thermal emission, uncertain by 40 km.',
   }),
-];
-
-const BY_ID: ReadonlyMap<string, BodyDescriptor> = new Map(CATALOGUE.map((b) => [b.id, b]));
+]);
 
 /** Every body, parents before their satellites. */
-export const BODY_IDS: readonly BodyId[] = CATALOGUE.map((b) => b.id);
+export const BODY_IDS: readonly BodyId[] = deepFreeze(Array.from(CATALOGUE.values(), (b) => b.id));
 
-export const isBodyId = (id: string): id is BodyId => BY_ID.has(id);
+/** Whether a string from outside, such as a URL, names a body. */
+export const isBodyId = (id: string): id is BodyId => CATALOGUE.has(id);
 
+/** What is known of a body, as a frozen object. Throws if the catalogue has no such id. */
 export function getBody(id: BodyId): BodyDescriptor {
-  const found = BY_ID.get(id);
+  const found = CATALOGUE.get(id);
   if (found === undefined) throw new Error(`no body "${id}" in the catalogue`);
   return found;
 }

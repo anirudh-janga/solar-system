@@ -16,6 +16,7 @@
 // - Lunar geocentric orbit: Meeus, Astronomical Algorithms (main ELP2000 terms).
 // - Body radii, GM, and rotational models: IAU/NAIF pck00011.tpc & gm_de440.tpc (harvested from
 //   the project's original ephemeris manifests).
+import { deepFreeze } from './immutable';
 import type { MarsEpoch } from './mars';
 import type { MercuryEpoch } from './mercury';
 import type { Mat3Rows, MoonEpoch, Vec3 } from './moon';
@@ -33,39 +34,46 @@ const COS_EPS = Math.cos(EPSILON_J2000);
 const SIN_EPS = Math.sin(EPSILON_J2000);
 
 /** Fixed showcase epochs (matching the original capture viewpoints). */
-export const FIXED_EPOCH_UTC: Readonly<Record<'full-2026-01' | 'first-quarter-2026-01', string>> = {
-  'full-2026-01': '2026-01-03T10:00:00Z',
-  'first-quarter-2026-01': '2026-01-26T05:00:00Z',
-};
+export const FIXED_EPOCH_UTC: Readonly<Record<'full-2026-01' | 'first-quarter-2026-01', string>> =
+  deepFreeze({
+    'full-2026-01': '2026-01-03T10:00:00Z',
+    'first-quarter-2026-01': '2026-01-26T05:00:00Z',
+  });
+
+interface BodyConstants {
+  readonly radiiKm: Vec3;
+  readonly gmKm3PerS2: number;
+  readonly bodyFixedFrame: string;
+}
 
 /** Harvested physical constants from pck00011.tpc & gm_de440.tpc. */
-export const MOON_BODY = {
-  radiiKm: [1737.4, 1737.4, 1737.4] as Vec3,
+export const MOON_BODY: BodyConstants = deepFreeze({
+  radiiKm: [1737.4, 1737.4, 1737.4],
   gmKm3PerS2: 4902.800118457549,
   bodyFixedFrame: 'MOON_ME',
-} as const;
+});
 
 /** gm_de440.tpc BODY399_GM. */
 const EARTH_GM_KM3_PER_S2 = 398600.43550702266;
 
-export const EARTH_BODY = {
-  radiiKm: [6378.1366, 6378.1366, 6356.7519] as Vec3,
-} as const;
+export const EARTH_BODY: Pick<BodyConstants, 'radiiKm'> = deepFreeze({
+  radiiKm: [6378.1366, 6378.1366, 6356.7519],
+});
 
-export const MARS_BODY = {
-  radiiKm: [3396.19, 3396.19, 3376.2] as Vec3,
+export const MARS_BODY: BodyConstants = deepFreeze({
+  radiiKm: [3396.19, 3396.19, 3376.2],
   gmKm3PerS2: 42828.37362069909,
   bodyFixedFrame: 'IAU_MARS',
-} as const;
+});
 
-export const MERCURY_BODY = {
-  radiiKm: [2440.53, 2440.53, 2438.26] as Vec3,
+export const MERCURY_BODY: BodyConstants = deepFreeze({
+  radiiKm: [2440.53, 2440.53, 2438.26],
   gmKm3PerS2: 22031.868551400003,
   bodyFixedFrame: 'IAU_MERCURY',
-} as const;
+});
 
-export const PHOBOS_RADII_KM: Vec3 = [13.0, 11.4, 9.1];
-export const DEIMOS_RADII_KM: Vec3 = [7.8, 6.0, 5.1];
+export const PHOBOS_RADII_KM: Vec3 = deepFreeze([13.0, 11.4, 9.1]);
+export const DEIMOS_RADII_KM: Vec3 = deepFreeze([7.8, 6.0, 5.1]);
 
 function wrapRad(x: number): number {
   const r = x % TWO_PI;
@@ -241,7 +249,7 @@ export function writeHeliocentricPositionsKm(
   }
   rowTime[0] = tdbSeconds / SECONDS_PER_CENTURY;
   for (let i = 0; i < ids.length; i++) {
-    const id = ids[i] as HeliocentricId;
+    const id = ids[i] as HeliocentricId; // Safe: i is below ids.length.
     const offset = i * 3;
     if (id === 'sun') {
       out.fill(0, offset, offset + 3);
@@ -526,6 +534,7 @@ function marsMoonState(
 }
 
 export function computeMarsMoonsAt(tdbSeconds: number): AnalyticalMarsMoons {
+  assertTdbInRange(tdbSeconds);
   const marsRot = marsRotationAnalytical(tdbSeconds);
   const phobos = marsMoonState(tdbSeconds, marsRot, 9376, 0.31891023, 1.4);
   const deimos = marsMoonState(tdbSeconds, marsRot, 23463.2, 1.2624407, 0.6);

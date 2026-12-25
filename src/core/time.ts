@@ -15,6 +15,8 @@
 // IERS Bulletin C 72 (2026-07-06, no leap second in December 2026); JPL Horizons quantity 30 for ΔT
 // before 1960; IERS EOP 20 C04 for UT1 − UTC; USNO Circular 179 eq. 2.6 for TDB − TT.
 
+import { deepFreeze } from './immutable';
+
 const DAY_MS = 86_400_000;
 const DAY_S = 86_400;
 const DAYS_PER_CENTURY = 36_525;
@@ -25,7 +27,10 @@ const UNIX_EPOCH_MJD = 40_587;
 const J2000_CALENDAR_MS = Date.UTC(2000, 0, 1, 12);
 
 /** The span the planetary elements were fitted to, and so the span the clock may show. */
-export const UTC_RANGE_MS = { min: Date.UTC(1800, 0, 1), max: Date.UTC(2050, 0, 1) } as const;
+export const UTC_RANGE_MS = deepFreeze({
+  min: Date.UTC(1800, 0, 1),
+  max: Date.UTC(2050, 0, 1),
+} as const);
 
 /** UTC began here; earlier instants are read as UT1. */
 export const UTC_START_MS = Date.UTC(1960, 0, 1);
@@ -157,10 +162,10 @@ export function tdbSecondsFromUtcMs(utcMs: number): number {
 }
 
 /** `UTC_RANGE_MS` in seconds of TDB past J2000: what the ephemeris accepts. */
-export const TDB_RANGE_SECONDS = {
+export const TDB_RANGE_SECONDS = deepFreeze({
   min: tdbSecondsFromUtcMs(UTC_RANGE_MS.min),
   max: tdbSecondsFromUtcMs(UTC_RANGE_MS.max),
-} as const;
+} as const);
 
 /** UT1 − UTC and what it rests on. A null uncertainty means nobody has bounded it. */
 export interface Ut1Offset {
