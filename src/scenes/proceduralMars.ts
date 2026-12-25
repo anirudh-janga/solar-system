@@ -23,17 +23,16 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { hapke } from '../core/hapke';
-import type { MarsEpoch } from '../core/mars';
-import { j2000ToScene, type Vec3 } from '../core/moon';
-import { AU_KM, EXPOSURE } from '../core/photometry';
+import type { MarsEpoch } from '../core/api/bodies';
+import { j2000ToScene, type Vec3 } from '../core/api/geometry';
 import {
   angularDistanceRad,
   dirFromLonLatDeg,
   fbm3Cpu,
   ridgedFbm3Cpu,
   smoothstepCpu,
-} from '../core/proceduralNoiseCpu';
+} from '../core/api/noise';
+import { AU_KM, EXPOSURE, hapke } from '../core/api/photometry';
 import { hapkeNode } from './hapkeNode';
 import {
   bodyToSceneMatrix4,

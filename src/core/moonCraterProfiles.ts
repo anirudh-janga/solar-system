@@ -1,6 +1,7 @@
 // Named lunar impact structures for CPU terrain displacement. Coordinates and diameters come
 // from the compact IAU catalogue; morphology is intentionally lightweight and allocation-free
 // at evaluation time.
+import { deepFreeze } from './immutable';
 import { MOON_LANDMARKS } from './landmarks/moon';
 import { dirFromLonLatDeg, smoothstepCpu } from './proceduralNoiseCpu';
 
@@ -93,14 +94,14 @@ function profile(
 }
 
 /** IAU named crater profiles, using catalogue diameters rather than display-tuned radii. */
-export const MOON_NAMED_CRATERS: readonly MoonCraterProfile[] = MOON_LANDMARKS.filter(
-  (landmark) => landmark.kind === 'crater',
-).map((landmark) =>
-  profile(
-    landmark.name,
-    dirFromLonLatDeg(landmark.lonDeg, landmark.latDeg),
-    landmark.diameterKm,
-    MORPHOLOGY[landmark.name],
+export const MOON_NAMED_CRATERS: readonly MoonCraterProfile[] = deepFreeze(
+  MOON_LANDMARKS.filter((landmark) => landmark.kind === 'crater').map((landmark) =>
+    profile(
+      landmark.name,
+      dirFromLonLatDeg(landmark.lonDeg, landmark.latDeg),
+      landmark.diameterKm,
+      MORPHOLOGY[landmark.name],
+    ),
   ),
 );
 
@@ -144,19 +145,23 @@ const CLAVIUS_SECONDARIES = [
  * A compact curved chain of secondary craters on Clavius's floor. Their local offsets and
  * diameters are approximate synthetic placements, not measured IAU satellite-crater coordinates.
  */
-export const CLAVIUS_CHAIN: readonly MoonCraterProfile[] = CLAVIUS_SECONDARIES.map((crater) =>
-  profile(
-    crater.name,
-    offsetDirection(-14.73, -58.62, crater.eastRad, crater.northRad),
-    crater.diameterKm,
-    { age: 'mature', peak: false },
+export const CLAVIUS_CHAIN: readonly MoonCraterProfile[] = deepFreeze(
+  CLAVIUS_SECONDARIES.map((crater) =>
+    profile(
+      crater.name,
+      offsetDirection(-14.73, -58.62, crater.eastRad, crater.northRad),
+      crater.diameterKm,
+      { age: 'mature', peak: false },
+    ),
   ),
 );
 
 const ALL_CRATERS = [...MOON_NAMED_CRATERS, ...CLAVIUS_CHAIN];
 
 /** The four young bright-ray systems used by the existing TSL ejecta-ray shader. */
-export const MOON_RAY_CRATERS = MOON_NAMED_CRATERS.filter((crater) => crater.hasRays);
+export const MOON_RAY_CRATERS: readonly MoonCraterProfile[] = deepFreeze(
+  MOON_NAMED_CRATERS.filter((crater) => crater.hasRays),
+);
 
 /**
  * Terraced, age-adjusted impact profile in kilometres. `r` is angular distance divided by

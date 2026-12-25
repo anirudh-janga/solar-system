@@ -1,4 +1,4 @@
-import type { AdapterFacts, SupportFacts } from '../core/support';
+import type { AdapterFacts, SupportFacts } from '../core/api/platform';
 
 export interface AdapterProbe {
   readonly facts: SupportFacts;

@@ -9,12 +9,17 @@ import {
   computeMercuryNeighbours,
   FIXED_EPOCH_UTC,
   MERCURY_BODY,
-} from '../core/ephemeris';
+  type MercuryEpoch,
+} from '../core/api/bodies';
+import {
+  bodyFixedToSceneMatrix,
+  j2000ToScene,
+  moonViewPose,
+  type Vec3,
+} from '../core/api/geometry';
+import { EXPOSURE, MERCURY_EXPOSURE } from '../core/api/photometry';
+import { fluxOfMagnitude, type StarField } from '../core/api/stars';
 import { MERCURY_LANDMARKS } from '../core/landmarks/mercury';
-import type { MercuryEpoch } from '../core/mercury';
-import { bodyFixedToSceneMatrix, j2000ToScene, moonViewPose, type Vec3 } from '../core/moon';
-import { EXPOSURE, MERCURY_EXPOSURE } from '../core/photometry';
-import { fluxOfMagnitude, type StarField } from '../core/stars';
 import { createLabels, loadLabelFont } from '../scenes/labels';
 import { createProceduralMercury } from '../scenes/proceduralMercury';
 import { createStarMesh, loadStarField } from '../scenes/stars';

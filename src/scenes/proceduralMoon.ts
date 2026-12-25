@@ -23,21 +23,21 @@ import {
   cameraPosition,
 } from 'three/tsl';
 import type Node from 'three/src/nodes/core/Node.js';
-import { HAPKE_ROUGHNESS_DEG } from '../core/hapke';
-import { j2000ToScene, type MoonEpoch, type Vec3 } from '../core/moon';
-import { AU_KM, EXPOSURE, SUNLIT_FADE } from '../core/photometry';
+import type { MoonEpoch } from '../core/api/bodies';
+import { j2000ToScene, type Vec3 } from '../core/api/geometry';
+import {
+  MOON_NAMED_CRATERS,
+  MOON_RAY_CRATERS,
+  moonNamedCraterHeightKm,
+} from '../core/api/moonCraters';
 import {
   angularDistanceRad,
   dirFromLonLatDeg,
   fbm3Cpu,
   ridgedFbm3Cpu,
   smoothstepCpu,
-} from '../core/proceduralNoiseCpu';
-import {
-  moonNamedCraterHeightKm,
-  MOON_RAY_CRATERS,
-  MOON_NAMED_CRATERS,
-} from '../core/moonCraterProfiles';
+} from '../core/api/noise';
+import { AU_KM, EXPOSURE, HAPKE_ROUGHNESS_DEG, SUNLIT_FADE } from '../core/api/photometry';
 import { hapkeNode } from './hapkeNode';
 import { lunarRelief } from './lunarRelief';
 import { bodyToSceneMatrix4 } from './proceduralBody';

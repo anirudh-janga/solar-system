@@ -6,6 +6,7 @@
 import { icrfToScene } from './frames';
 import { bvToLinearSrgb } from './starColour';
 import { fluxOfMagnitude, type StarField } from './stars';
+import { requireCount, requireFinite } from './validate';
 
 const DEG = Math.PI / 180;
 const TOTAL_PROCEDURAL_STARS = 8455;
@@ -126,6 +127,8 @@ export function generateStarField(
   proceduralCount = TOTAL_PROCEDURAL_STARS,
   seed = STAR_SEED,
 ): StarField {
+  requireCount('proceduralCount', proceduralCount);
+  requireFinite('seed', seed);
   const count = ANCHOR_STARS.length + proceduralCount;
   const directions = new Float32Array(count * 3);
   const flux = new Float32Array(count);

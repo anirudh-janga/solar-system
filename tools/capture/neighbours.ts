@@ -8,20 +8,22 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import type { PNG } from 'pngjs';
 import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints/types.ts';
-import { marsEpochAt, type MarsEpoch, type MarsTimelineManifest } from '../../src/core/mars.ts';
+import type { MarsEpoch } from '../../src/core/api/bodies.ts';
 import {
-  DEIMOS_LAW,
   decodeShape,
+  DEIMOS_LAW,
+  marsEpochAt,
   monthFor,
   moonIOverF,
   moonsAt,
   neighbourPose,
   PHOBOS_LAW,
   sunlitFraction,
+  type MarsTimelineManifest,
   type MoonShape,
   type MoonsManifest,
-} from '../../src/core/marsMoons.ts';
-import { AU_KM, EXPOSURE } from '../../src/core/photometry.ts';
+} from '../../src/core/api/marsSky.ts';
+import { AU_KM, EXPOSURE } from '../../src/core/api/photometry.ts';
 import type { CheckResult } from './checks.ts';
 
 type V3 = [number, number, number];

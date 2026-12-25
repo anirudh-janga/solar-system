@@ -41,8 +41,13 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
-import { computeMarsMoonsAt, DEIMOS_RADII_KM, PHOBOS_RADII_KM } from '../core/ephemeris';
-import type { MarsEpoch } from '../core/mars';
+import {
+  computeMarsMoonsAt,
+  DEIMOS_RADII_KM,
+  PHOBOS_RADII_KM,
+  type MarsEpoch,
+} from '../core/api/bodies';
+import { j2000ToScene, type Mat3Rows, type Vec3 } from '../core/api/geometry';
 import {
   DEIMOS_LAW,
   earthMagnitudeV,
@@ -50,16 +55,10 @@ import {
   SUN_RADIUS_KM,
   sunlitFraction,
   type MoonLaw,
-} from '../core/marsMoons';
-import { j2000ToScene, type Mat3Rows, type Vec3 } from '../core/moon';
-import { AU_KM, EXPOSURE, physicalStarExposure } from '../core/photometry';
-import {
-  angularDistanceRad,
-  craterProfileCpu,
-  dirFromLonLatDeg,
-  fbm3Cpu,
-} from '../core/proceduralNoiseCpu';
-import { fluxOfMagnitude, type StarField } from '../core/stars';
+} from '../core/api/marsSky';
+import { angularDistanceRad, craterProfileCpu, dirFromLonLatDeg, fbm3Cpu } from '../core/api/noise';
+import { AU_KM, EXPOSURE, physicalStarExposure } from '../core/api/photometry';
+import { fluxOfMagnitude, type StarField } from '../core/api/stars';
 import { hapkeNode } from './hapkeNode';
 import { createDisplacedBodyGeometry } from './proceduralBody';
 import { craterField3D, fbm3D } from './proceduralNoise';

@@ -1,5 +1,5 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three/webgpu';
-import { CLAVIUS_CHAIN, MOON_NAMED_CRATERS } from '../core/moonCraterProfiles';
+import { CLAVIUS_CHAIN, MOON_NAMED_CRATERS } from '../core/api/moonCraters';
 
 // Adapt once to the physical features in the displacement function. The
 // fragment shader handles camera-dependent detail on the resulting surface.

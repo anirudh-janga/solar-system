@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Vector3 } from 'three/webgpu';
-import { MOON_NAMED_CRATERS, MOON_REFERENCE_RADIUS_KM } from '../src/core/moonCraterProfiles';
+import { MOON_NAMED_CRATERS, MOON_REFERENCE_RADIUS_KM } from '../src/core/api/moonCraters';
 import { createMoonTerrainGeometry } from '../src/scenes/moonTerrainGeometry';
 
 it('welds adaptive edges, displaces once per vertex and resolves named craters on both hemispheres', () => {

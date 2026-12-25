@@ -7,6 +7,7 @@
 // (IAU_PHOBOS, IAU_DEIMOS: +x towards longitude 0 on the equator, +z north, east-positive),
 // turned by pck00011's model evaluated as IAU_MARS is (core/mars.ts).
 import { hapke, porosityFactor, singleLobe, type HapkeParameters } from './hapke.ts';
+import { deepFreeze } from './immutable.ts';
 import { marsRotation, type MarsRotation } from './mars.ts';
 import type { Mat3Rows, Vec3 } from './moon.ts';
 import { SUN_V_MAGNITUDE } from './photometry.ts';
@@ -36,7 +37,7 @@ export interface MoonLaw {
  * 3%: Table 3's printed 0.0683 is the law without K, and the law with K, as fitted (their Eq. 6),
  * gives 0.084 (owner, 2026-10-04).
  */
-export const PHOBOS_LAW: MoonLaw = {
+export const PHOBOS_LAW: MoonLaw = deepFreeze({
   parameters: { w: 0.0725, ...singleLobe(-0.267), bs0: 2.283, hs: 0.05728 },
   thetaBarDeg: 24.07,
   porosityK: 1.19,
@@ -47,7 +48,7 @@ export const PHOBOS_LAW: MoonLaw = {
     tolerance: 0.03,
     source: 'Fornasier et al. (2024), Table 1, HRSC green, disk-averaged',
   },
-};
+});
 
 /**
  * Deimos: Wargnier et al. (2025), A&A, arXiv:2509.12804, Table 5 (SRC), read 2026-10-04:
@@ -55,7 +56,7 @@ export const PHOBOS_LAW: MoonLaw = {
  * Hapke's formula (core/hapke.ts porosityFactor). Geometric albedo 0.080 (their Table 4), within
  * 2%. Only the side facing Mars was observed.
  */
-export const DEIMOS_LAW: MoonLaw = {
+export const DEIMOS_LAW: MoonLaw = deepFreeze({
   parameters: { w: 0.068, ...singleLobe(-0.275), bs0: 2.14, hs: 0.065 },
   thetaBarDeg: 19.4,
   porosityK: porosityFactor(0.857),
@@ -66,7 +67,7 @@ export const DEIMOS_LAW: MoonLaw = {
     tolerance: 0.02,
     source: 'Wargnier et al. (2025), Table 4',
   },
-};
+});
 
 /** I/F of a moon's surface: its law at these cosines. */
 export function moonIOverF(law: MoonLaw, mu0: number, mu: number, cosG: number): number {

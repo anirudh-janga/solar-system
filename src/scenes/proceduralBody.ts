@@ -26,7 +26,8 @@ import {
   uniform,
   vec4,
 } from 'three/tsl';
-import { bodyFixedToSceneMatrix, type MoonEpoch, type Vec3 } from '../core/moon';
+import type { MoonEpoch } from '../core/api/bodies';
+import { bodyFixedToSceneMatrix, type Vec3 } from '../core/api/geometry';
 
 /** Convert a body-fixed-to-scene epoch rotation into a three.js Matrix4. */
 export function bodyToSceneMatrix4(epoch: Pick<MoonEpoch, 'j2000ToBodyFixed'>): Matrix4 {

@@ -6,17 +6,18 @@
 // the one the app's TSL must mirror: core/hapke.ts, which is unit-tested on its own.
 import type { PNG } from 'pngjs';
 import type { BodyCheck, BodySetup } from '../../src/capture/viewpoints/types.ts';
-import { hapke, type HapkeParameters } from '../../src/core/hapke.ts';
-import { mallamaHiltonFullV } from '../../src/core/marsPhotometry.ts';
-import { mercuryV } from '../../src/core/mercuryPhotometry.ts';
 import {
   AU_KM,
   displayValue,
   EXPOSURE,
-  MERCURY_EXPOSURE,
+  hapke,
   linearToSrgb,
+  mallamaHiltonFullV,
+  MERCURY_EXPOSURE,
+  mercuryV,
   SUN_V_MAGNITUDE,
-} from '../../src/core/photometry.ts';
+  type HapkeParameters,
+} from '../../src/core/api/photometry.ts';
 import type { CheckResult } from './checks.ts';
 
 type V3 = [number, number, number];
