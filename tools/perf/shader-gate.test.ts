@@ -167,6 +167,37 @@ describe('budgets', () => {
   });
 });
 
+describe('ways around the comparison', () => {
+  it('accepts a number that came down again after an explained rise', () => {
+    const before = fitting(program({ hashes: 10 }));
+    const up = acceptCosts([program({ hashes: 12 })], before, 'finer dust');
+    const down = acceptCosts([program({ hashes: 11 })], up, null);
+    expect(unexplainedRaises('w', before, down)).toEqual([]);
+  });
+
+  it('notices a higher exception that keeps its old reason', () => {
+    const excused = (allowed: number, reason: string): WorldBudget => ({
+      ...fitting(program()),
+      exceptions: [{ program: 'stacked', allowed, reason }],
+    });
+    const before = excused(804, 'old');
+    expect(unexplainedRaises('w', before, excused(5000, 'old'))).toHaveLength(1);
+    expect(unexplainedRaises('w', before, excused(5000, 'a second moon'))).toEqual([]);
+    expect(unexplainedRaises('w', before, excused(700, 'old'))).toEqual([]);
+  });
+
+  it('compares a renamed program with the one that went away', () => {
+    const before = fitting(program({ key: 'surface', hashes: 304 }));
+    const renamed = (hashes: number): ProgramCost => program({ key: 'ground', hashes });
+    expect(() => acceptCosts([renamed(349)], before, null)).toThrow('ground fragment hashCalls');
+    expect(unexplainedRaises('w', before, fitting(renamed(349)))).toHaveLength(1);
+    expect(acceptCosts([renamed(304)], before, null).raises).toEqual([]);
+    // Next to the old one it is simply new.
+    const both = [program({ key: 'surface', hashes: 304 }), renamed(349)];
+    expect(acceptCosts(both, before, null).raises).toEqual([]);
+  });
+});
+
 describe('parseBudget', () => {
   const good = (): Record<string, unknown> =>
     JSON.parse(JSON.stringify(fitting(program()))) as Record<string, unknown>;

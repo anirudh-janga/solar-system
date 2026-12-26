@@ -193,10 +193,11 @@ export function acceptCosts(
 ): WorldBudget {
   const programs: Record<string, Record<StageName, Costs>> = {};
   const raises: Raise[] = [];
+  const names = costs.map(({ program }) => program.key);
   for (const { program, stages } of costs) {
     const now = { vertex: costsOf(stages.vertex), fragment: costsOf(stages.fragment) };
     programs[program.key] = now;
-    raises.push(...increases(program.key, before?.programs[program.key], now, reason ?? ''));
+    raises.push(...increases(program.key, baseline(program.key, before, names), now, reason ?? ''));
   }
   if (raises.length > 0 && (reason === null || reason.trim() === '')) {
     const list = raises.map((r) => `${r.program} ${r.stage} ${r.metric}`).join(', ');
@@ -207,6 +208,30 @@ export function acceptCosts(
     exceptions: before?.exceptions ?? [],
     raises: [...(before?.raises ?? []), ...raises],
   };
+}
+
+/**
+ * What a program is compared with. One that is new while others disappeared may be a rename, so it
+ * is held to the highest numbers of those that went. Undefined: a new program, nothing to compare.
+ */
+function baseline(
+  program: string,
+  before: WorldBudget | null,
+  names: readonly string[],
+): Readonly<Record<StageName, Costs>> | undefined {
+  const same = before?.programs[program];
+  if (same !== undefined || before === null) return same;
+  const gone = Object.keys(before.programs).filter((key) => !names.includes(key));
+  const highest = (stage: StageName): Costs =>
+    Object.fromEntries(
+      METRICS.map((metric) => {
+        const values = gone.map((key) => before.programs[key]?.[stage][metric] ?? null);
+        return [metric, values.includes(null) ? null : Math.max(...values.map(Number))];
+      }),
+    ) as Record<Metric, number | null>;
+  return gone.length === 0
+    ? undefined
+    : { vertex: highest('vertex'), fragment: highest('fragment') };
 }
 
 function increases(
@@ -230,24 +255,36 @@ function increases(
   );
 }
 
-/** Budgets that went up between two versions of the file without a new, reasoned entry. */
+/** Budgets and exceptions that went up between two versions of the file without a new reason. */
 export function unexplainedRaises(world: string, before: WorldBudget, now: WorldBudget): string[] {
   const recorded = now.raises.slice(before.raises.length);
   const problems: string[] = [];
   if (JSON.stringify(now.raises.slice(0, before.raises.length)) !== JSON.stringify(before.raises)) {
     problems.push(`${world}: earlier entries in "raises" were changed; only add new ones`);
   }
+  const names = Object.keys(now.programs);
   for (const [program, limits] of Object.entries(now.programs)) {
-    for (const up of increases(program, before.programs[program], limits, '')) {
+    for (const up of increases(program, baseline(program, before, names), limits, '')) {
       const explained = recorded.some(
         (r) =>
-          r.program === program && r.stage === up.stage && r.metric === up.metric && r.to === up.to,
+          r.program === program &&
+          r.stage === up.stage &&
+          r.metric === up.metric &&
+          // The number may have come down again after the rise that was explained.
+          !exceeds(up.to, r.to),
       );
       if (!explained) {
         problems.push(
           `${world} / ${program} / ${up.stage}: ${up.metric} budget raised from ${show(up.from)} to ${show(up.to)} without a reason in "raises"`,
         );
       }
+    }
+  }
+  for (const { program, allowed, reason } of now.exceptions) {
+    const old = before.exceptions.filter((e) => e.program === program);
+    const higher = old.length > 0 && old.every((e) => allowed > e.allowed);
+    if (higher && old.some((e) => e.reason === reason)) {
+      problems.push(`${world} / ${program}: exception raised to ${allowed} with its old reason`);
     }
   }
   return problems;
