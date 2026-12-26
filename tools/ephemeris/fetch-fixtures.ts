@@ -4,8 +4,8 @@
 // Behind a proxy, set NODE_USE_ENV_PROXY=1.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { API, get, horizons } from './horizons.ts';
 
-const API = 'https://ssd.jpl.nasa.gov/api/horizons.api';
 const EOP_C04 = 'https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now';
 const FIXTURES = join(import.meta.dirname, '..', '..', 'test', 'fixtures');
 const CONCURRENCY = 2;
@@ -55,25 +55,6 @@ const TIME_DATES = [
 const DUT1_DATES = [
   '1968-12-24', '1989-08-25', '2013-07-19', '2015-07-14', '2026-03-03', '2026-08-12',
 ]; // prettier-ignore
-
-async function get(url: string): Promise<string> {
-  for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url);
-    if (response.ok) return response.text();
-    if (attempt === 3) throw new Error(`${response.status} for ${url}`);
-    await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
-  }
-}
-
-async function horizons(params: Record<string, string>): Promise<string[]> {
-  const query = Object.entries({ format: 'text', OBJ_DATA: 'NO', CSV_FORMAT: 'YES', ...params })
-    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
-    .join('&');
-  const text = await get(`${API}?${query}`);
-  const rows = /\$\$SOE\n([\s\S]*?)\n\$\$EOE/.exec(text)?.[1];
-  if (rows === undefined) throw new Error(`no ephemeris in: ${text.slice(0, 2000)}`);
-  return rows.split('\n');
-}
 
 const cells = (row: string): string[] => row.split(',').map((c) => c.trim());
 const julianDate = (date: string): string =>

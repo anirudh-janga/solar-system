@@ -1,0 +1,116 @@
+{
+  "source": "JPL Horizons, read 2026-12-25",
+  "note": "Geometric, from the centre of Mars (500@499), ICRF equatorial axes, km, TDB.",
+  "cases": [
+    {
+      "id": "phobos",
+      "tdbSeconds": -6311055600,
+      "positionKm": [-2255.09, 7552.98, 5289.79]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": -4733526600,
+      "positionKm": [4512.18, -5869.44, -5575.98]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": -3155738400,
+      "positionKm": [3524.34, -6775.81, -5378.04]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": -1577869200,
+      "positionKm": [315.39, -8391.37, -4354.87]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": -631160100,
+      "positionKm": [-1402.66, 7887.41, 4622.11]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 10800,
+      "positionKm": [6637.13, 6429.62, -459.97]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 489005100,
+      "positionKm": [8234.33, 417.31, -4175.7]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 851496300,
+      "positionKm": [-1635.48, -8683.51, -3427.06]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 1032960600,
+      "positionKm": [-8110.25, -3409.16, 2904.02]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 1162563300,
+      "positionKm": [5020.54, 7902.6, 1045.13]
+    },
+    {
+      "id": "phobos",
+      "tdbSeconds": 1508152500,
+      "positionKm": [-8305.76, -1212.47, 4071.12]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": -6311055600,
+      "positionKm": [21236.67, 3379.81, -9371.1]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": -4733526600,
+      "positionKm": [6046.79, -18300.4, -13370.57]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": -3155738400,
+      "positionKm": [20790.72, 2368.16, -10589.98]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": -1577869200,
+      "positionKm": [17337.48, -7385.91, -13956.2]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": -631160100,
+      "positionKm": [-12533.07, 14704.73, 13292.13]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 10800,
+      "positionKm": [18952, -4261.4, -13139.98]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 489005100,
+      "positionKm": [20637.33, 9387.63, -6001.67]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 851496300,
+      "positionKm": [-13892.53, 13101.27, 13611.75]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 1032960600,
+      "positionKm": [21041.03, 8077.86, -6523.12]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 1162563300,
+      "positionKm": [2668.32, 21571.13, 8823.61]
+    },
+    {
+      "id": "deimos",
+      "tdbSeconds": 1508152500,
+      "positionKm": [-17221.56, -15775.88, 2123.09]
+    }
+  ]
+}
