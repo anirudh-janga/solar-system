@@ -5,3 +5,4 @@ captures/
 public/terrain/
 .cache/
 screenshots/
+.claude/worktrees/
