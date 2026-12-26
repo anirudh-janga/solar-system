@@ -1,0 +1,107 @@
+{
+  "programs": {
+    "mercury": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 480,
+        "functionBytes": 400,
+        "hashCalls": 520,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 12
+      }
+    },
+    "stars": {
+      "vertex": {
+        "privateBytes": 80,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 64,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "labels": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      },
+      "fragment": {
+        "privateBytes": 112,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "labels 2": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      },
+      "fragment": {
+        "privateBytes": 96,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "output pass": {
+      "vertex": {
+        "privateBytes": 160,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 48,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    }
+  },
+  "exceptions": [
+    {
+      "program": "mercury",
+      "allowed": 520,
+      "reason": "Temporary, 2026-12-26: the shader as it was when the gate began. To be reduced when Mercury moves to the shared surface family."
+    },
+    {
+      "program": "stacked",
+      "allowed": 520,
+      "reason": "Temporary, 2026-12-26: the Mercury surface alone."
+    }
+  ],
+  "raises": []
+}

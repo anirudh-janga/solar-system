@@ -6,7 +6,6 @@ export { mercuryV } from '../mercuryPhotometry.ts';
 export {
   AU_KM,
   displayValue,
-  EARTHSHINE_BOOST_STOPS,
   earthshineFactor,
   EXPOSURE,
   linearToSrgb,

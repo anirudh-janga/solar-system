@@ -21,6 +21,7 @@ import {
   varying,
   vec4,
 } from 'three/tsl';
+import { enhancementMultiplier } from '../core/api/enhancements';
 import { generateStarField, type StarField } from '../core/api/stars';
 
 /**
@@ -45,7 +46,7 @@ export const NOMINAL_STAR_EXPOSURE = 9.2;
  * The labelled star boost: 10^5, exactly 12.5 magnitudes. At a 40° field on a phone-sized
  * screen it brings physical exposure to about the nominal one, so the sky reads again.
  */
-export const STAR_BOOST = 100_000;
+export const STAR_BOOST = enhancementMultiplier('star-boost');
 export const STAR_BOOST_MAGNITUDES = 12.5;
 
 /** Generate the deterministic procedural Milky Way + anchor starfield (zero static fetches). */

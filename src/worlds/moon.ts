@@ -18,7 +18,8 @@ import {
   MOON_SEEDED_ORBIT_MIN_HEIGHT_KM,
   moonOrbitMinimumHeightKm,
 } from '../core/api/orbit';
-import { EARTHSHINE_BOOST_STOPS, earthshineFactor } from '../core/api/photometry';
+import { enhancementMultiplier } from '../core/api/enhancements';
+import { earthshineFactor } from '../core/api/photometry';
 import { MOON_LANDMARKS } from '../core/landmarks/moon';
 import { createEarth, EARTH_DISC_IOVERF } from '../scenes/earth';
 import { createLabels, loadLabelFont } from '../scenes/labels';
@@ -57,7 +58,9 @@ export async function createStage(context: StageContext): Promise<Stage> {
   const epoch = resolveEpoch(captureId, fixedEpoch, setup.epoch);
 
   const evenLight = uniform(setup.lighting === 'even' ? 1 : 0);
-  const earthshineBoost = uniform(setup.earthshine === 'boosted' ? 2 ** EARTHSHINE_BOOST_STOPS : 1);
+  const earthshineBoost = uniform(
+    setup.earthshine === 'boosted' ? enhancementMultiplier('earthshine-boost') : 1,
+  );
   const earthRadiusKm = EARTH_BODY.radiiKm[0];
 
   const scene = new Scene();
