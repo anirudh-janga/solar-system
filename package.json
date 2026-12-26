@@ -22,7 +22,8 @@
     "capture": "node tools/capture/run.ts",
     "capture:diff": "node tools/capture/diff.ts",
     "capture:accept": "node tools/capture/accept.ts",
-    "alloc": "node tools/perf/alloc.ts"
+    "alloc": "node tools/perf/alloc.ts",
+    "alloc:all": "node tools/perf/allocAll.ts"
   },
   "dependencies": {
     "three": "0.184.0"

@@ -60,20 +60,18 @@ Rules:
 
 ## Testing frame allocation before a merge
 
-The frame loop must not allocate. `npm run alloc` checks this, and is much faster on a developer's machine than in CI. Run it before asking for a merge when the change touches `src/main.ts`, `src/worlds/`, `src/ui/`, `src/scenes/`, `src/core/`, `src/gpu/`, `tools/perf/`, `package.json` or `package-lock.json`. Changes to tests or documents alone do not need it.
+The frame loop must not allocate. CI does not check this, because it takes over an hour there. Run it on your own machine before a merge when the change touches frame code: `src/main.ts`, `src/worlds/`, `src/ui/`, `src/scenes/`, `src/core/`, `src/gpu/`, `tools/perf/`, `package.json` or `package-lock.json`. Changes to tests or documents alone do not need it.
 
 ```bash
-npm run alloc                    # Moon
-npm run alloc -- world=mars
-npm run alloc -- world=mercury
+npm run alloc:all
 ```
 
-- Run all three, one at a time, on the final commit. Run them again if the code changes afterwards.
-- Each must end with `ok: no allocation sampled in src/ on the frame path`. They print nothing until they finish. Allocation in three.js is reported but does not fail.
+- Commit and push first. It tests every world, then marks that exact commit on GitHub as `alloc (local)`. A new commit needs a new run.
+- It prints nothing for a world until that world finishes. Allocation in three.js is reported but does not fail.
 - Use the Node version in `.nvmrc`. On Node 26, installing the browser stops at 100% and never finishes.
 - If the browser is missing, run `npx playwright install --only-shell chromium` once.
-- Put the result for each world in the Testing section of the pull request.
-- Agents: if a sandbox stops the command, for example with `listen EPERM`, ask the person to run it and wait for the output. Never report it as passed without seeing that output.
+- A Claude Code hook (`tools/perf/mergeHook.ts`) blocks `gh pr merge` until the mark is there. The merge button on GitHub and other tools are not blocked, so check for the mark yourself.
+- Agents: if a sandbox stops the command, for example with `listen EPERM`, ask the person to run it. Never set the mark by hand, and never report a pass without seeing it.
 
 ## Before opening a pull request
 
@@ -81,4 +79,4 @@ npm run alloc -- world=mercury
 - Does any export exist only for a test, or show how something is stored?
 - Would replacing the implementation change any file outside the module?
 - Does every new boundary have a test for bad input?
-- If the frame code changed, did `npm run alloc` pass locally for all three worlds?
+- If the frame code changed, did `npm run alloc:all` pass on the last commit?

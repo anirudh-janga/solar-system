@@ -9,6 +9,18 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "call=$(cat); case \"$call\" in *merge*) printf '%s' \"$call\" | node \"$CLAUDE_PROJECT_DIR/tools/perf/mergeHook.ts\" || exit 2 ;; esac",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }
