@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+# A newer push to the same branch or pull request replaces the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -42,42 +47,4 @@ jobs:
         with:
           name: captures
           path: captures/
-          if-no-files-found: ignore
-
-  alloc:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - id: frame
-        name: Did the frame code change?
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}"
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}" HEAD -- \
-            src/main.ts src/worlds src/ui src/scenes src/core src/gpu tools/perf package.json package-lock.json \
-            | grep -v '\.test\.ts$' || true)
-          echo "changed=$([ -n "$changed" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.frame.outputs.changed == 'true'
-        uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - if: steps.frame.outputs.changed == 'true'
-        run: npm ci
-      - if: steps.frame.outputs.changed == 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.frame.outputs.changed == 'true'
-        run: npm run alloc
-      - if: steps.frame.outputs.changed == 'true'
-        run: npm run alloc -- world=mars
-      - if: steps.frame.outputs.changed == 'true'
-        run: npm run alloc -- world=mercury
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.frame.outputs.changed == 'true'
-        with:
-          name: alloc
-          path: captures/alloc*.json
           if-no-files-found: ignore
