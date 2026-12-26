@@ -2,7 +2,6 @@ dist/
 node_modules/
 package-lock.json
 README.md
-docs/
 baselines/
 captures/
 public/data/

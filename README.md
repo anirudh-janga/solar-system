@@ -1,5 +1,7 @@
 # Solar System
 
+> **Work in progress:** This project is actively under construction and incomplete. Worlds, visuals, controls, and architecture are still changing frequently.
+
 Interactive, 100% GPU-procedural solar system worlds rendered in the browser with WebGPU, Three.js TSL, and TypeScript.
 
 Live site: <https://anirudh-janga.github.io/solar-system/>
@@ -28,6 +30,4 @@ npm run check
 
 ## More details
 
-- [Procedural architecture & plan](docs/procedural-plan.md)
-- [Engineering conventions & commands](CLAUDE.md)
-- [Module & API design rules](AGENTS.md)
+See [AGENTS.md](AGENTS.md) for architecture, conventions, commands, and API design rules.
