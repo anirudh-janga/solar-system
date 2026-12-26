@@ -30,6 +30,4 @@ npm run check
 
 ## More details
 
-- [Procedural architecture & plan](docs/procedural-plan.md)
-- [Engineering conventions & commands](CLAUDE.md)
-- [Module & API design rules](AGENTS.md)
+See [AGENTS.md](AGENTS.md) for architecture, conventions, commands, and API design rules.
