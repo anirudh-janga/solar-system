@@ -1,5 +1,7 @@
 # Solar System
 
+> **Work in progress:** This project is actively under construction and incomplete. Worlds, visuals, controls, and architecture are still changing frequently.
+
 Interactive, 100% GPU-procedural solar system worlds rendered in the browser with WebGPU, Three.js TSL, and TypeScript.
 
 Live site: <https://anirudh-janga.github.io/solar-system/>
