@@ -1,0 +1,95 @@
+{
+  "retrieved": "2026-12-25",
+  "tdbMinusUtSource": "JPL Horizons API (https://ssd.jpl.nasa.gov/api/horizons.api), COMMAND='10' CENTER='500@399' QUANTITIES='30'; UT is UT1 before 1962 and UTC from then on",
+  "tdbMinusUt": [
+    {
+      "utc": "1800-01-02",
+      "seconds": 18.621473
+    },
+    {
+      "utc": "1850-01-01",
+      "seconds": 9.455578
+    },
+    {
+      "utc": "1900-01-01",
+      "seconds": -1.944461
+    },
+    {
+      "utc": "1950-01-01",
+      "seconds": 28.93232
+    },
+    {
+      "utc": "1965-06-15",
+      "seconds": 36.038519
+    },
+    {
+      "utc": "1968-12-24",
+      "seconds": 39.216997
+    },
+    {
+      "utc": "1971-12-31",
+      "seconds": 42.07354
+    },
+    {
+      "utc": "1972-01-02",
+      "seconds": 42.183948
+    },
+    {
+      "utc": "1989-08-25",
+      "seconds": 56.182756
+    },
+    {
+      "utc": "2000-01-01",
+      "seconds": 64.183889
+    },
+    {
+      "utc": "2016-12-31",
+      "seconds": 68.183926
+    },
+    {
+      "utc": "2017-01-01",
+      "seconds": 69.183955
+    },
+    {
+      "utc": "2026-08-12",
+      "seconds": 69.18303
+    },
+    {
+      "utc": "2026-12-24",
+      "seconds": 69.183691
+    }
+  ],
+  "dut1Source": "IERS EOP 20 C04 (https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now), UT1−UTC at 0h UTC",
+  "dut1": [
+    {
+      "utc": "1968-12-24",
+      "seconds": 0.0333038,
+      "nextDaySeconds": 0.032936
+    },
+    {
+      "utc": "1989-08-25",
+      "seconds": -0.4419624,
+      "nextDaySeconds": -0.4426008
+    },
+    {
+      "utc": "2013-07-19",
+      "seconds": 0.0558734,
+      "nextDaySeconds": 0.0556258
+    },
+    {
+      "utc": "2015-07-14",
+      "seconds": 0.3105548,
+      "nextDaySeconds": 0.3101196
+    },
+    {
+      "utc": "2026-03-03",
+      "seconds": 0.0663877,
+      "nextDaySeconds": 0.0656663
+    },
+    {
+      "utc": "2026-08-12",
+      "seconds": 0.0116186,
+      "nextDaySeconds": 0.0111571
+    }
+  ]
+}

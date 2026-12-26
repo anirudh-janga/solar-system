@@ -1,201 +1,297 @@
-// Pure TypeScript analytical ephemeris for the inner solar system (Mercury, Venus, Earth, Mars),
-// the Moon, and Mars's satellites (Phobos, Deimos). Works for any UTC timestamp with zero static
-// SPICE files and zero three.js imports (PROC-2).
+// Pure TypeScript analytical ephemeris for the planets, the Moon, and Mars's satellites (Phobos,
+// Deimos), for UTC timestamps from 1800 to 2050, with zero static SPICE files and zero three.js
+// imports (PROC-2).
+//
+// `writeHeliocentricPositionsKm` is the accurate, allocation-free API. The array-returning wrappers
+// below it feed the existing scenes and keep their old meaning of Earth (the Earth-Moon barycentre)
+// until the camera migration.
 //
 // Sources:
-// - Heliocentric planetary elements: JPL Standish (1992) Table 1 (1800–2050 AD, J2000 ecliptic).
+// - Heliocentric planetary elements: JPL Standish (1992) Table 1 (1800–2050 AD, J2000 ecliptic),
+//   https://ssd.jpl.nasa.gov/planets/approx_pos.html. Its nominal errors in longitude are 20" for
+//   the Earth-Moon barycentre, 400" for Jupiter and 600" for Saturn; planetPositions.test.ts holds
+//   the errors measured against Horizons. JPL has since dropped the Pluto row, which is from the 2019
+//   copy of ssd.jpl.nasa.gov/txt/p_elem_t1.txt at web.archive.org. The b, c, s and f terms belong
+//   to Table 2a only and must not be added to these.
 // - Lunar geocentric orbit: Meeus, Astronomical Algorithms (main ELP2000 terms).
 // - Body radii, GM, and rotational models: IAU/NAIF pck00011.tpc & gm_de440.tpc (harvested from
 //   the project's original ephemeris manifests).
+import { deepFreeze } from './immutable';
 import type { MarsEpoch } from './mars';
 import type { MercuryEpoch } from './mercury';
 import type { Mat3Rows, MoonEpoch, Vec3 } from './moon';
 import { AU_KM } from './photometry';
+import { TDB_RANGE_SECONDS, tdbSecondsFromUtcMs } from './time';
 import { poleAndMeridian } from './timeline';
+
+export { tdbSecondsFromUtcMs };
 
 const DEG = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
-/** J2000.0 epoch (2000-01-01T12:00:00 TT ≈ UTC + 64.184s), Unix ms. */
-const J2000_UTC_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-/** TT − UTC offset approximation for 2020s–2030s, seconds. */
-const TT_MINUS_UTC_S = 69.184;
 /** Mean obliquity of the J2000 ecliptic, radians (23.4392911°). */
 const EPSILON_J2000 = 23.4392911 * DEG;
 const COS_EPS = Math.cos(EPSILON_J2000);
 const SIN_EPS = Math.sin(EPSILON_J2000);
 
 /** Fixed showcase epochs (matching the original capture viewpoints). */
-export const FIXED_EPOCH_UTC: Readonly<Record<'full-2026-01' | 'first-quarter-2026-01', string>> = {
-  'full-2026-01': '2026-01-03T10:00:00Z',
-  'first-quarter-2026-01': '2026-01-26T05:00:00Z',
-};
+export const FIXED_EPOCH_UTC: Readonly<Record<'full-2026-01' | 'first-quarter-2026-01', string>> =
+  deepFreeze({
+    'full-2026-01': '2026-01-03T10:00:00Z',
+    'first-quarter-2026-01': '2026-01-26T05:00:00Z',
+  });
+
+interface BodyConstants {
+  readonly radiiKm: Vec3;
+  readonly gmKm3PerS2: number;
+  readonly bodyFixedFrame: string;
+}
 
 /** Harvested physical constants from pck00011.tpc & gm_de440.tpc. */
-export const MOON_BODY = {
-  radiiKm: [1737.4, 1737.4, 1737.4] as Vec3,
+export const MOON_BODY: BodyConstants = deepFreeze({
+  radiiKm: [1737.4, 1737.4, 1737.4],
   gmKm3PerS2: 4902.800118457549,
   bodyFixedFrame: 'MOON_ME',
-} as const;
+});
 
-export const EARTH_BODY = {
-  radiiKm: [6378.1366, 6378.1366, 6356.7519] as Vec3,
-} as const;
+/** gm_de440.tpc BODY399_GM. */
+const EARTH_GM_KM3_PER_S2 = 398600.43550702266;
 
-export const MARS_BODY = {
-  radiiKm: [3396.19, 3396.19, 3376.2] as Vec3,
+export const EARTH_BODY: Pick<BodyConstants, 'radiiKm'> = deepFreeze({
+  radiiKm: [6378.1366, 6378.1366, 6356.7519],
+});
+
+export const MARS_BODY: BodyConstants = deepFreeze({
+  radiiKm: [3396.19, 3396.19, 3376.2],
   gmKm3PerS2: 42828.37362069909,
   bodyFixedFrame: 'IAU_MARS',
-} as const;
+});
 
-export const MERCURY_BODY = {
-  radiiKm: [2440.53, 2440.53, 2438.26] as Vec3,
+export const MERCURY_BODY: BodyConstants = deepFreeze({
+  radiiKm: [2440.53, 2440.53, 2438.26],
   gmKm3PerS2: 22031.868551400003,
   bodyFixedFrame: 'IAU_MERCURY',
-} as const;
+});
 
-export const PHOBOS_RADII_KM: Vec3 = [13.0, 11.4, 9.1];
-export const DEIMOS_RADII_KM: Vec3 = [7.8, 6.0, 5.1];
-
-/** Seconds of TDB past J2000.0 for a Unix UTC millisecond timestamp. */
-export function tdbSecondsFromUtcMs(utcMs: number): number {
-  return (utcMs - J2000_UTC_MS) / 1000 + TT_MINUS_UTC_S;
-}
-
-/** JPL Standish (1992) Table 1 J2000 Keplerian elements + rates per Julian century. */
-interface KeplerElements {
-  readonly a0: number;
-  readonly aDot: number;
-  readonly e0: number;
-  readonly eDot: number;
-  readonly i0: number;
-  readonly iDot: number;
-  readonly l0: number;
-  readonly lDot: number;
-  readonly wBar0: number;
-  readonly wBarDot: number;
-  readonly omega0: number;
-  readonly omegaDot: number;
-}
-
-const PLANET_ELEMENTS: Readonly<Record<'mercury' | 'venus' | 'earth' | 'mars', KeplerElements>> = {
-  mercury: {
-    a0: 0.38709927,
-    aDot: 0.00000037,
-    e0: 0.20563593,
-    eDot: 0.00001906,
-    i0: 7.00497902,
-    iDot: -0.00594749,
-    l0: 252.2503235,
-    lDot: 149472.67411175,
-    wBar0: 77.45779628,
-    wBarDot: 0.16047689,
-    omega0: 48.33076593,
-    omegaDot: -0.12534081,
-  },
-  venus: {
-    a0: 0.72333566,
-    aDot: 0.0000039,
-    e0: 0.00677672,
-    eDot: -0.00004107,
-    i0: 3.39467605,
-    iDot: -0.0007889,
-    l0: 181.9790995,
-    lDot: 58517.81538729,
-    wBar0: 131.60246718,
-    wBarDot: 0.00268329,
-    omega0: 76.67984255,
-    omegaDot: -0.27769418,
-  },
-  earth: {
-    a0: 1.00000261,
-    aDot: 0.00000562,
-    e0: 0.01671123,
-    eDot: -0.00004392,
-    i0: -0.00001531,
-    iDot: -0.01294668,
-    l0: 100.46457166,
-    lDot: 35999.37244981,
-    wBar0: 102.93768193,
-    wBarDot: 0.32327364,
-    omega0: 0.0,
-    omegaDot: 0.0,
-  },
-  mars: {
-    a0: 1.52371034,
-    aDot: 0.00001847,
-    e0: 0.0933941,
-    eDot: 0.00007882,
-    i0: 1.84969142,
-    iDot: -0.00813131,
-    l0: -4.55343205,
-    lDot: 19140.30268499,
-    wBar0: -23.94362959,
-    wBarDot: 0.44441088,
-    omega0: 49.55953891,
-    omegaDot: -0.29257343,
-  },
-};
+export const PHOBOS_RADII_KM: Vec3 = deepFreeze([13.0, 11.4, 9.1]);
+export const DEIMOS_RADII_KM: Vec3 = deepFreeze([7.8, 6.0, 5.1]);
 
 function wrapRad(x: number): number {
   const r = x % TWO_PI;
   return r < -Math.PI ? r + TWO_PI : r > Math.PI ? r - TWO_PI : r;
 }
 
-/** Solve Kepler's equation M = E - e sin(E) via Newton-Raphson (5 iterations). */
-function solveKepler(M: number, e: number): number {
+const SECONDS_PER_CENTURY = 86400 * 36525;
+
+/** The rows of Table 1. JPL's "EM Bary" row is the Earth-Moon barycentre, not Earth. */
+const ELEMENT_ROWS = [
+  'mercury',
+  'venus',
+  'earthMoonBarycentre',
+  'mars',
+  'jupiter',
+  'saturn',
+  'uranus',
+  'neptune',
+  'plutoBarycentre',
+] as const;
+type ElementRow = (typeof ELEMENT_ROWS)[number];
+
+/** a (au), e, I, L, longitude of perihelion, longitude of node (degrees); then rates per century. */
+const ELEMENTS_TABLE_1: Readonly<Record<ElementRow, readonly number[]>> = {
+  mercury: [
+    0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593,
+    0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081,
+  ],
+  venus: [
+    0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255,
+    0.0000039, -0.00004107, -0.0007889, 58517.81538729, 0.00268329, -0.27769418,
+  ],
+  earthMoonBarycentre: [
+    1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0,
+    0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0,
+  ],
+  mars: [
+    1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891,
+    0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343,
+  ],
+  jupiter: [
+    5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909,
+    -0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106,
+  ],
+  saturn: [
+    9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448,
+    -0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794,
+  ],
+  uranus: [
+    19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.9542763, 74.01692503,
+    -0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589,
+  ],
+  neptune: [
+    30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574,
+    0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664,
+  ],
+  plutoBarycentre: [
+    39.48211675, 0.2488273, 17.14001206, 238.92903833, 224.06891629, 110.30393684,
+    -0.00031596, 0.0000517, 0.00004818, 145.20780515, -0.04062942, -0.01183482,
+  ],
+}; // prettier-ignore
+
+/** ELEMENTS_TABLE_1 with angles in radians, one row of 12 after another, in ELEMENT_ROWS order. */
+const ELEMENT_STRIDE = 12;
+const ELEMENTS = Float64Array.from(
+  ELEMENT_ROWS.flatMap((row) =>
+    ELEMENTS_TABLE_1[row].map((value, i) => (i % 6 >= 2 ? value * DEG : value)),
+  ),
+);
+
+/** The Moon's share of the Earth-Moon mass: how far along Earth to Moon their barycentre lies. */
+export const MOON_MASS_FRACTION =
+  MOON_BODY.gmKm3PerS2 / (EARTH_GM_KM3_PER_S2 + MOON_BODY.gmKm3PerS2);
+
+function assertTdbInRange(tdbSeconds: number): void {
+  if (!(tdbSeconds >= TDB_RANGE_SECONDS.min && tdbSeconds <= TDB_RANGE_SECONDS.max)) {
+    throw new RangeError(`${tdbSeconds} s of TDB past J2000 is outside 1800 to 2050`);
+  }
+}
+
+/**
+ * Solves Kepler's equation M = E − e sin E for the eccentric anomaly by Newton's method, in at most
+ * ten steps. M in [−π, π]. Exported for its test.
+ */
+export function solveKepler(M: number, e: number): number {
   let E = M + e * Math.sin(M);
-  for (let iter = 0; iter < 6; iter++) {
-    const dE = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-    E -= dE;
-    if (Math.abs(dE) < 1e-12) break;
+  for (let i = 0; i < 10; i++) {
+    const step = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    E -= step;
+    if (Math.abs(step) < 1e-14) break;
   }
   return E;
 }
 
-/** Heliocentric J2000 equatorial position of a planet in kilometres. */
+/** Element `i` of the row starting at `k`, at `T` centuries. A function, not a closure: no allocation. */
+function elementAt(k: number, i: number, T: number): number {
+  return (ELEMENTS[k + i] ?? 0) + (ELEMENTS[k + 6 + i] ?? 0) * T;
+}
+
+/** Centuries past J2000 that `writeElementRow` reads. As an argument, V8 would box it every call. */
+const rowTime = new Float64Array(1);
+
+/** Writes row `row` of Table 1 at `rowTime`: J2000 equatorial, km, from the Sun. */
+function writeElementRow(row: number, out: Float64Array, offset: number): void {
+  const T = rowTime[0] ?? 0;
+  const k = row * ELEMENT_STRIDE;
+  const a = elementAt(k, 0, T) * AU_KM;
+  const e = elementAt(k, 1, T);
+  const inclination = elementAt(k, 2, T);
+  const perihelion = elementAt(k, 4, T);
+  const node = elementAt(k, 5, T);
+  const w = perihelion - node;
+  const E = solveKepler(wrapRad(elementAt(k, 3, T) - perihelion), e);
+  const xOrbit = a * (Math.cos(E) - e);
+  const yOrbit = a * Math.sqrt(1 - e * e) * Math.sin(E);
+
+  const cosO = Math.cos(node);
+  const sinO = Math.sin(node);
+  const cosW = Math.cos(w);
+  const sinW = Math.sin(w);
+  const cosI = Math.cos(inclination);
+  const sinI = Math.sin(inclination);
+  const x =
+    (cosW * cosO - sinW * sinO * cosI) * xOrbit + (-sinW * cosO - cosW * sinO * cosI) * yOrbit;
+  const y =
+    (cosW * sinO + sinW * cosO * cosI) * xOrbit + (-sinW * sinO + cosW * cosO * cosI) * yOrbit;
+  const z = sinW * sinI * xOrbit + cosW * sinI * yOrbit;
+
+  out[offset] = x;
+  out[offset + 1] = y * COS_EPS - z * SIN_EPS;
+  out[offset + 2] = y * SIN_EPS + z * COS_EPS;
+}
+
+/**
+ * What `writeHeliocentricPositionsKm` can place. Jupiter to Neptune are their systems' barycentres,
+ * at most about 300 km from the planet. Pluto is 2,100 km from its system's barycentre, so Pluto
+ * and Charon come from the satellite provider (core/stateLayout.ts).
+ */
+export type HeliocentricId = 'sun' | 'earth' | 'moon' | ElementRow;
+
+const EMB_ROW = ELEMENT_ROWS.indexOf('earthMoonBarycentre');
+/** The row each id reads. Earth and the Moon start from their barycentre; the Sun has none. */
+const ROW_OF: Readonly<Record<HeliocentricId, number>> = {
+  sun: -1,
+  earth: EMB_ROW,
+  moon: EMB_ROW,
+  mercury: ELEMENT_ROWS.indexOf('mercury'),
+  venus: ELEMENT_ROWS.indexOf('venus'),
+  earthMoonBarycentre: EMB_ROW,
+  mars: ELEMENT_ROWS.indexOf('mars'),
+  jupiter: ELEMENT_ROWS.indexOf('jupiter'),
+  saturn: ELEMENT_ROWS.indexOf('saturn'),
+  uranus: ELEMENT_ROWS.indexOf('uranus'),
+  neptune: ELEMENT_ROWS.indexOf('neptune'),
+  plutoBarycentre: ELEMENT_ROWS.indexOf('plutoBarycentre'),
+};
+
+const moonScratch = new Float64Array(3);
+
+/**
+ * Writes the geometric heliocentric position of each of `ids` into `out`, three numbers each, in
+ * order: km, J2000 equatorial axes, at `tdbSeconds` past J2000. Allocates nothing. Throws outside
+ * 1800–2050 and if `out` is too short.
+ */
+export function writeHeliocentricPositionsKm(
+  ids: readonly HeliocentricId[],
+  tdbSeconds: number,
+  out: Float64Array,
+): void {
+  assertTdbInRange(tdbSeconds);
+  if (out.length < ids.length * 3) {
+    throw new RangeError(`${ids.length} positions need ${ids.length * 3} slots, not ${out.length}`);
+  }
+  rowTime[0] = tdbSeconds / SECONDS_PER_CENTURY;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i] as HeliocentricId; // Safe: i is below ids.length.
+    const offset = i * 3;
+    if (id === 'sun') {
+      out.fill(0, offset, offset + 3);
+      continue;
+    }
+    writeElementRow(ROW_OF[id], out, offset);
+    if (id === 'earth' || id === 'moon') {
+      writeMoonGeocentricKm(tdbSeconds, moonScratch, 0);
+      const share = id === 'earth' ? -MOON_MASS_FRACTION : 1 - MOON_MASS_FRACTION;
+      for (let axis = 0; axis < 3; axis++) {
+        out[offset + axis] = (out[offset + axis] ?? 0) + share * (moonScratch[axis] ?? 0);
+      }
+    }
+  }
+}
+
+/**
+ * Heliocentric J2000 equatorial position in kilometres, as a new array, for the existing scenes.
+ * Its 'earth' is the Earth-Moon barycentre, up to 4,900 km from Earth.
+ */
 export function planetHeliocentricJ2000Km(
   planet: 'mercury' | 'venus' | 'earth' | 'mars',
   tdbSeconds: number,
 ): [number, number, number] {
-  const T = tdbSeconds / (86400 * 36525);
-  const el = PLANET_ELEMENTS[planet];
-  const a = el.a0 + el.aDot * T;
-  const e = el.e0 + el.eDot * T;
-  const inc = (el.i0 + el.iDot * T) * DEG;
-  const L = (el.l0 + el.lDot * T) * DEG;
-  const wBar = (el.wBar0 + el.wBarDot * T) * DEG;
-  const omega = (el.omega0 + el.omegaDot * T) * DEG;
-  const w = wBar - omega;
-  const M = wrapRad(L - wBar);
-  const E = solveKepler(M, e);
+  assertTdbInRange(tdbSeconds);
+  rowTime[0] = tdbSeconds / SECONDS_PER_CENTURY;
+  writeElementRow(ROW_OF[planet], wrapperScratch, 0);
+  return [wrapperScratch[0] ?? 0, wrapperScratch[1] ?? 0, wrapperScratch[2] ?? 0];
+}
+const wrapperScratch = new Float64Array(3);
 
-  const xOrb = a * (Math.cos(E) - e);
-  const yOrb = a * Math.sqrt(1 - e * e) * Math.sin(E);
-
-  const cosO = Math.cos(omega);
-  const sinO = Math.sin(omega);
-  const cosW = Math.cos(w);
-  const sinW = Math.sin(w);
-  const cosI = Math.cos(inc);
-  const sinI = Math.sin(inc);
-
-  // Heliocentric J2000 ecliptic (AU)
-  const xEcl =
-    (cosW * cosO - sinW * sinO * cosI) * xOrb + (-sinW * cosO - cosW * sinO * cosI) * yOrb;
-  const yEcl =
-    (cosW * sinO + sinW * cosO * cosI) * xOrb + (-sinW * sinO + cosW * cosO * cosI) * yOrb;
-  const zEcl = sinW * sinI * xOrb + cosW * sinI * yOrb;
-
-  // Ecliptic to J2000 equatorial (km)
-  return [
-    xEcl * AU_KM,
-    (yEcl * COS_EPS - zEcl * SIN_EPS) * AU_KM,
-    (yEcl * SIN_EPS + zEcl * COS_EPS) * AU_KM,
-  ];
+/** Geocentric J2000 equatorial position of the Moon in kilometres, as a new array. */
+export function moonGeocentricJ2000Km(tdbSeconds: number): [number, number, number] {
+  writeMoonGeocentricKm(tdbSeconds, wrapperScratch, 0);
+  return [wrapperScratch[0] ?? 0, wrapperScratch[1] ?? 0, wrapperScratch[2] ?? 0];
 }
 
-/** Geocentric J2000 equatorial position of the Moon in kilometres (Meeus ELP-lite). */
-export function moonGeocentricJ2000Km(tdbSeconds: number): [number, number, number] {
+/**
+ * Writes the Moon's geocentric position at `offset` in `out`: km, J2000 equatorial axes. These are
+ * the main terms of Meeus, chapter 47, good to about 0.1° and 400 km.
+ */
+export function writeMoonGeocentricKm(tdbSeconds: number, out: Float64Array, offset: number): void {
   const T = tdbSeconds / (86400 * 36525);
   // Mean elements (degrees, Meeus Ch. 47)
   const Lp = (218.3164477 + 481267.88123421 * T) * DEG; // Moon's mean longitude
@@ -250,7 +346,9 @@ export function moonGeocentricJ2000Km(tdbSeconds: number): [number, number, numb
   const yEcl = distKm * cosLat * Math.sin(lon);
   const zEcl = distKm * Math.sin(lat);
 
-  return [xEcl, yEcl * COS_EPS - zEcl * SIN_EPS, yEcl * SIN_EPS + zEcl * COS_EPS];
+  out[offset] = xEcl;
+  out[offset + 1] = yEcl * COS_EPS - zEcl * SIN_EPS;
+  out[offset + 2] = yEcl * SIN_EPS + zEcl * COS_EPS;
 }
 
 function sub3(a: Vec3, b: Vec3): [number, number, number] {
@@ -436,6 +534,7 @@ function marsMoonState(
 }
 
 export function computeMarsMoonsAt(tdbSeconds: number): AnalyticalMarsMoons {
+  assertTdbInRange(tdbSeconds);
   const marsRot = marsRotationAnalytical(tdbSeconds);
   const phobos = marsMoonState(tdbSeconds, marsRot, 9376, 0.31891023, 1.4);
   const deimos = marsMoonState(tdbSeconds, marsRot, 23463.2, 1.2624407, 0.6);
