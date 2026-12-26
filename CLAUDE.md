@@ -33,7 +33,7 @@ The procedural architecture and delivery plan is `docs/procedural-plan.md`, with
 - `npm run check` runs typecheck, lint, format check, tests, build, and the bundle-size budget.
 - `npm run dev` for a dev server; `npm run preview` serves the production build.
 - `npm run build && npm run capture` renders canonical viewpoints headlessly (WebGPU on SwiftShader) into `captures/`.
-- `npm run alloc` measures allocation in the interactive frame loop over 600 frames (`npm run alloc -- world=mars`, `npm run alloc -- world=mercury`). CI does not run it: `npm run alloc:all` checks every world on your machine before a merge (see `AGENTS.md`).
+- `npm run alloc` measures allocation in the interactive frame loop over 600 frames (`npm run alloc -- world=mars`, `npm run alloc -- world=mercury`). CI does not run it: run it yourself before opening a pull request (see `AGENTS.md`).
 
 ## Rules
 
