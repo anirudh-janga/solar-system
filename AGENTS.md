@@ -8,8 +8,11 @@ The aim: each part of the code can be understood, tested and rewritten through i
 
 - **Procedural-first, realism balanced with visual craft:** Every solar system world, moon, atmosphere, starfield, and ephemeris is generated procedurally in TypeScript and Three.js TSL on WebGPU — zero static world textures, terrain tile servers, or binary ephemeris tables.
 - **Grounded in real science:** Procedural generators use real physical radii, orbital elements, Hapke photometric parameters, calibrated colour palettes, and IAU landmark/basin coordinates harvested from planetary science datasets.
-- **Mobile-first WebGPU performance (latest iPhones & iPads):**
-  - Target smooth 60–120 fps on Apple Silicon (A17 Pro / A18 / M2 / M4) Safari WebGPU.
+- **Desktop first, iPhone later (owner, 2026-12-26):**
+  - The target is a Mac with M5 Max and a Studio Display, full screen at its native 5120 × 2880. Hold the display's refresh rate, at least 60 fps, while dragging, zooming and flying.
+  - Maximum detail comes first, but the Mac must stay smooth. Prefer detail computed once, in a generated texture or mesh, over more work per pixel: 5K has 14.7 million pixels, over four times an iPhone's.
+  - Judge speed on that Mac with `?debug`, not by hash counts or by SwiftShader. Give p50, p95 and p99 frame times, the window size and the browser.
+  - Tuning for iPhone and iPad is a later phase. Until then a phone that is slow does not block a pull request. Do not remove touch input or exceed WebGPU's portable limits, because that phase needs them.
   - Keep draw calls minimal (≤ 2 per major planetary body, 1 instanced draw call for stars).
   - Evaluate procedural noise on 3D unit-sphere coordinates (no polar pinching, no ±180° seams, no texture fetch stalls) with bounded octave counts (4–6) for TBDR fragment efficiency.
   - Cap `devicePixelRatio` at `MAX_PIXEL_RATIO = 2`.
@@ -40,7 +43,7 @@ Every departure from physics has an entry in `src/core/enhancements.ts` with its
 - **Pins move together.** three.js is pinned exactly. Upgrade it only in a PR of its own, together with Playwright's Chromium.
 - **Small, contained PRs with code review.** Every story lands in its own focused PR; review every PR and resolve all top-level blocking findings before merging.
 - **Captures do not depend on the machine.** Fonts are bundled with the site (`public/fonts/`).
-- **Say what was not verified.** List what was checked by machine and what still needs eyes on real iPhone/iPad hardware.
+- **Say what was not verified.** List what was checked by machine and what still needs eyes on the target Mac.
 
 ## Commands
 
