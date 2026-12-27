@@ -4,6 +4,7 @@
 // Single draw call, branch-free TSL, smooth 60–120 fps on Apple Silicon iPhones/iPads.
 import { Matrix3, Mesh, MeshBasicNodeMaterial, Vector3, type UniformNode } from 'three/webgpu';
 import {
+  If,
   clamp,
   dot,
   length,
@@ -254,8 +255,9 @@ function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): Fl
     0.66,
     midFbm.mul(0.32).add(fineNoise.mul(0.38)).add(fineSpeckle.mul(0.3)),
   );
-  const broadMottle = mix(float(0.34), float(1.0), dustBreakup);
-  const fiberMottle = mix(float(0.18), float(1.0), dustBreakup);
+  // Variables, because the branches below share them.
+  const broadMottle = mix(float(0.34), float(1.0), dustBreakup).toVar();
+  const fiberMottle = mix(float(0.18), float(1.0), dustBreakup).toVar();
   const blanketWarp = midFbm.sub(0.5).mul(0.65).add(fineNoise.sub(0.5).mul(0.5)).add(1.0);
   const surfaceGrain = fineSpeckle.mul(0.36).add(0.8);
 
@@ -264,7 +266,7 @@ function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): Fl
     const style = RAY_CRATER_STYLES[c.name] ?? DEFAULT_RAY_STYLE;
     const centre = vec3(c.dir[0], c.dir[1], c.dir[2]);
     const cosAng = dot(d, centre);
-    const chord = length(d.sub(centre));
+    const chord = length(d.sub(centre)).toVar();
     const r = c.angularRadiusRad;
 
     // Bright textured excavated interior for fresh ray craters (subtle rim highlight
@@ -283,41 +285,50 @@ function tslEjectaRays(d: Vec3Node, midFbm: FloatNode, fineNoise: FloatNode): Fl
       .mul(surfaceGrain);
     const proximal = max(floorBright, blanket);
 
-    // Pure great-circle azimuth: ballistic ejecta travels straight, never snaking.
-    const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
-    const seed = centre.mul(7.3);
+    // Rays end at their longest reach and start outside the rim. Most of the Moon lies beyond
+    // every ray system, and each one costs six octaves of noise, so skip those that add nothing.
+    // Nothing in here takes a derivative.
+    const plume = float(0).toVar();
+    const farthest = c.rayAngularRadiusRad * Math.max(style.reachMin, style.reachMax);
+    If(chord.greaterThan(r * 0.92).and(chord.lessThan(farthest)), () => {
+      // Pure great-circle azimuth: ballistic ejecta travels straight, never snaking.
+      const tangent = normalize(d.sub(centre.mul(cosAng)).add(vec3(1e-5, 1e-5, 1e-5)));
+      const seed = centre.mul(7.3);
 
-    // Broad asymmetrical fan envelope + long sweeping primary rays.
-    const fanNoise = fbm3D(tangent.mul(2.3).add(seed), 2);
-    const fanEnvelope = smoothstep(0.38, 0.62, fanNoise);
-    const majorRayNoise = fbm3D(tangent.mul(4.6).add(centre.mul(-9.7)), 2);
-    const majorRays = smoothstep(0.48, 0.66, majorRayNoise);
-    const reachFactor = max(fanEnvelope, majorRays);
-    const maxReach = float(c.rayAngularRadiusRad).mul(
-      mix(float(style.reachMin), float(style.reachMax), reachFactor),
-    );
+      // Broad asymmetrical fan envelope + long sweeping primary rays.
+      const fanNoise = fbm3D(tangent.mul(2.3).add(seed), 2);
+      const fanEnvelope = smoothstep(0.38, 0.62, fanNoise);
+      const majorRayNoise = fbm3D(tangent.mul(4.6).add(centre.mul(-9.7)), 2);
+      const majorRays = smoothstep(0.48, 0.66, majorRayNoise);
+      const reachFactor = max(fanEnvelope, majorRays);
+      const maxReach = float(c.rayAngularRadiusRad).mul(
+        mix(float(style.reachMin), float(style.reachMax), reachFactor),
+      );
 
-    // Keep radial streaks outside the rim (no preferred azimuth on the floor),
-    // ramping seamlessly out of the continuous blanket with ballistic decay.
-    const outsideRim = smoothstep(r * 0.92, r * 1.7, chord);
-    const t = clamp(chord.sub(r).div(max(maxReach.sub(r), 1e-4)), 0, 1);
-    const radialDecay = float(1).sub(t);
-    const radial = outsideRim.mul(radialDecay).mul(radialDecay.sqrt());
+      // Keep radial streaks outside the rim (no preferred azimuth on the floor),
+      // ramping seamlessly out of the continuous blanket with ballistic decay.
+      const outsideRim = smoothstep(r * 0.92, r * 1.7, chord);
+      const t = clamp(chord.sub(r).div(max(maxReach.sub(r), 1e-4)), 0, 1);
+      const radialDecay = float(1).sub(t);
+      const radial = outsideRim.mul(radialDecay).mul(radialDecay.sqrt());
 
-    // Dense high-frequency fibrous brush-stroke filaments (dozens of fine overlapping
-    // chalky threads like real Copernicus and Tycho, not a few wide beams).
-    const fibers = smoothstep(0.42, 0.67, fbm3D(tangent.mul(14.5).add(centre.mul(13.1)), 2))
-      .mul(fanEnvelope.mul(0.65).add(0.35))
-      .mul(fiberMottle);
-    const broadPlume = max(smoothstep(0.4, 0.66, fanNoise).mul(0.55), majorRays.mul(0.85)).mul(
-      broadMottle,
-    );
+      // Dense high-frequency fibrous brush-stroke filaments (dozens of fine overlapping
+      // chalky threads like real Copernicus and Tycho, not a few wide beams).
+      const fibers = smoothstep(0.42, 0.67, fbm3D(tangent.mul(14.5).add(centre.mul(13.1)), 2))
+        .mul(fanEnvelope.mul(0.65).add(0.35))
+        .mul(fiberMottle);
+      const broadPlume = max(smoothstep(0.4, 0.66, fanNoise).mul(0.55), majorRays.mul(0.85)).mul(
+        broadMottle,
+      );
 
-    const plume = broadPlume
-      .mul(1 - style.fiberWeight)
-      .add(fibers.mul(style.fiberWeight))
-      .mul(radial)
-      .mul(style.plumeStrength);
+      plume.assign(
+        broadPlume
+          .mul(1 - style.fiberWeight)
+          .add(fibers.mul(style.fiberWeight))
+          .mul(radial)
+          .mul(style.plumeStrength),
+      );
+    });
 
     // Soft screen-blend so rays emerge seamlessly from the continuous blanket
     // and overlapping systems (e.g. Kepler & Copernicus) blend like real dust.

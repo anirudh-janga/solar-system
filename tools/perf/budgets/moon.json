@@ -10,7 +10,7 @@
         "transcendental": 0
       },
       "fragment": {
-        "privateBytes": 1792,
+        "privateBytes": 1824,
         "functionBytes": 400,
         "hashCalls": 588,
         "textureCalls": 0,
@@ -121,5 +121,14 @@
       "reason": "Temporary, 2026-12-26: the Moon (588) and Earth (216) counted as if both were shaded on one pixel. Depth testing usually prevents it."
     }
   ],
-  "raises": []
+  "raises": [
+    {
+      "program": "moon",
+      "stage": "fragment",
+      "metric": "privateBytes",
+      "from": 1792,
+      "to": 1824,
+      "reason": "32 bytes for variables shared by the branches that skip crater rays and relief bands which add nothing to a pixel"
+    }
+  ]
 }

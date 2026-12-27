@@ -1,4 +1,5 @@
 import {
+  If,
   abs,
   cross,
   dFdx,
@@ -41,8 +42,15 @@ export function lunarRelief(
     // Rotate the lattice between bands. Erode the plains less than the highlands.
     p = vec3(p.y.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.y.mul(0.6)), p.x).toVar();
     const q = p.div(cell).add(vec3(8.2, -4.1, 3.7));
-    const rock = fbm3D(q.mul(2.7), 2).sub(0.5).toVar();
-    const crater = craterField3D(q.add(rock.mul(0.055)), 1).toVar();
+    const rock = float(0).toVar();
+    const crater = float(0).toVar();
+    // A band finer than a pixel has faded out: do not evaluate it. The margin over the fade's
+    // end keeps all four pixels of a quad on the same side wherever the fade is above zero, so
+    // that the derivatives below, which stay outside the branch, never mix real and skipped values.
+    If(pixel.lessThan((cell / 7) * 1.25), () => {
+      rock.assign(fbm3D(q.mul(2.7), 2).sub(0.5));
+      crater.assign(craterField3D(q.add(rock.mul(0.055)), 1));
+    });
     const weights = vec2(cell >= 19 ? float(1).sub(interior) : float(1), 1);
     // Differentiate each unfiltered layer separately: a changing footprint
     // must never introduce its own apparent slope along the horizon.
