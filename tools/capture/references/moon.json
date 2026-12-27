@@ -3,7 +3,57 @@
     "source": "This app at commit c6758a8 (62f0a14 for moon-albategnius), when it still drew the Moon from NASA data: the LRO WAC colour mosaic and LOLA/SLDEM2015 heights. Copied from baselines/.",
     "credit": "NASA/GSFC/Arizona State University (LROC WAC), NASA/GSFC (LOLA), JAXA/SELENE (SLDEM2015)",
     "caveats": "A render of measured data, not a photograph. Terrain finer than its map is missing, so a close view of the real Moon has more small craters than the reference. moon-limb and moon-south-pole are unlit.",
-    "limits": {}
+    "limits": {
+      "moon-albategnius": {
+        "brightness": 0.486,
+        "colour": 0.277,
+        "geography": 0.274,
+        "features": 1.002,
+        "texture": 0.149
+      },
+      "moon-albategnius-60km": {
+        "brightness": 0.336,
+        "colour": 0.295,
+        "geography": 1,
+        "features": 1.002,
+        "texture": 1.624
+      },
+      "moon-even-far": {
+        "brightness": 0.392,
+        "colour": 0.273,
+        "geography": 0.195,
+        "features": 0.819,
+        "texture": 0.165
+      },
+      "moon-full": {
+        "brightness": 0.374,
+        "colour": 0.296,
+        "geography": 0.219,
+        "features": 0.819,
+        "texture": 0.633
+      },
+      "moon-limb": {
+        "brightness": 0.036,
+        "colour": 0.343,
+        "geography": 0.507,
+        "features": 0.78,
+        "texture": 0.508
+      },
+      "moon-quarter": {
+        "brightness": 0.27,
+        "colour": 0.298,
+        "geography": 0.121,
+        "features": 0.828,
+        "texture": 0.322
+      },
+      "moon-south-pole": {
+        "brightness": 0.415,
+        "colour": 0.286,
+        "geography": 0.184,
+        "features": 0.812,
+        "texture": 0.263
+      }
+    }
   },
   "photographs": [
     {
