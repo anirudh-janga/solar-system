@@ -154,21 +154,35 @@ npm run shader:validate                      # Needs Playwright's Chromium
 
 ## Comparing with the real body
 
-Run this on your own machine after every change to how a world looks, if `tools/capture/references/<world>.json` exists. CI does not run it.
+Every object we draw is compared with real-world evidence: planets, moons, dwarf planets, asteroids, comets, rings, the Sun and the star field. Do this when you add an object and after every change to how one looks. It runs on your own machine. CI does not run it.
+
+Use the best evidence that exists for the object, and go down this list only when the step above has nothing:
+
+1. **Measured maps** (colour, brightness, height) drawn with our own camera, Sun and exposure, so that pictures can be compared pixel by pixel.
+2. **Calibrated spacecraft or telescope pictures**, compared at the same phase, angle and scale.
+3. **Processed pictures**, such as enhanced or false colour, radar or infrared. Use them for shapes only, never for colour.
+4. **Measured numbers** when no picture shows the surface: size and shape, albedo, colour indices or spectrum, light curve, rotation, pole, density. Test our object against them.
+5. **A similar, better-known object**, when nothing was measured. Name it and say that the look is a guess.
+
+- Search for the evidence before drawing: NASA and ESA archives, USGS maps and the IAU Gazetteer, JPL, and published papers. Open each picture before trusting its title.
+- Record it in `tools/capture/references/<id>.json` with source, credit and caveats. An object without that file is unfinished.
+- Real data always wins over what looks nicer. List a deliberate departure in `src/core/enhancements.ts`.
+- Say what is measured, what is inferred and what is invented, also for each side of a half-mapped body. Never present an invented detail as real.
+- When better data appears, replace the weaker evidence and compare again.
 
 ```bash
 npm run build
-npm run capture -- <viewpoint ids>     # The README lists them
-npm run capture:compare -- moon
+npm run capture -- <viewpoint ids>
+npm run capture:compare -- <id>
 ```
 
 - It fails when a view moves further from the real body than its recorded limit. Passing means "no worse than before", not "correct".
-- Open every sheet it writes to `captures/review/<world>/` and compare by eye too. Fix what got worse, and list the remaining differences in the pull request.
-- Raising a limit needs a reason. Never replace a reference picture to make the check pass.
+- Open every sheet it writes to `captures/review/<id>/` and compare by eye too. Fix what got worse, and list the remaining differences in the pull request, however small.
+- Raising a limit needs a reason. Never replace a reference with a worse one to make the check pass.
 - The pictures are for development only. The app must never load them.
 - Agents: if a sandbox stops the browser, ask the person to run the captures, as for the allocation check.
 
-[tools/capture/references/README.md](tools/capture/references/README.md) explains the numbers.
+Only the Moon has references so far (2026-12-26). Whoever next changes how another object looks adds its references first. [tools/capture/references/README.md](tools/capture/references/README.md) explains the files and the numbers.
 
 ## Before opening a pull request
 
@@ -177,5 +191,5 @@ npm run capture:compare -- moon
 - Would replacing the implementation change any file outside the module?
 - Does every new boundary have a test for bad input?
 - Did `npm run shader:cost -- --base origin/main` and `npm run shader:validate` pass locally, and does the pull request explain every budget that rose?
-- If a world looks different, did `npm run capture:compare` pass, and did you look at the sheets?
+- If an object is new or looks different, does it have references, did `npm run capture:compare` pass, and did you look at the sheets?
 - If the frame code changed, did `npm run alloc` pass locally for all three worlds?

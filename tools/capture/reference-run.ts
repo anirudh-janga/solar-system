@@ -31,6 +31,8 @@ interface Manifest {
     readonly [other: string]: unknown;
   };
   readonly photographs: readonly { file: string; compareWith: string; caveats: string }[];
+  /** Measured numbers, for objects without a useful picture. */
+  readonly data?: readonly { what: string; value: string; source: string; test: string }[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -48,6 +50,15 @@ function parseManifest(text: string, path: string): Manifest {
       const value = isRecord(limit) ? limit[name] : undefined;
       if (typeof value !== 'number' || !(value >= 0 && value < 100)) {
         throw new Error(`${path}: ${view}.${name} must be from 0 to 100, got ${String(value)}`);
+      }
+    }
+  }
+  const data = json['data'] ?? [];
+  if (!Array.isArray(data)) throw new Error(`${path}: data must be a list`);
+  for (const entry of data as unknown[]) {
+    for (const key of ['what', 'value', 'source', 'test']) {
+      if (!isRecord(entry) || typeof entry[key] !== 'string' || entry[key] === '') {
+        throw new Error(`${path}: every entry of data needs "${key}"`);
       }
     }
   }
@@ -150,7 +161,18 @@ function main(args: readonly string[]): number {
     }
   }
 
-  console.log('\nAlso compare by eye. The numbers cannot see everything:');
+  const data = manifest.data ?? [];
+  if (views.length + manifest.photographs.length + data.length === 0) {
+    fail(`${world}: no evidence at all. See "Comparing with the real body" in AGENTS.md.`);
+  }
+  if (data.length > 0) console.log('\nMeasured numbers, checked by their own tests:');
+  for (const d of data) {
+    console.log(`  ${d.what}: ${d.value} (${d.source})`);
+    if (!existsSync(join(root, d.test))) fail(`${d.what}: its test ${d.test} does not exist`);
+  }
+  if (manifest.photographs.length > 0) {
+    console.log('\nAlso compare by eye. The numbers cannot see everything:');
+  }
   for (const p of manifest.photographs) {
     const file = relative(root, join(referencesDir, world, p.file));
     console.log(`  ${file} with captures/${p.compareWith}.png. ${p.caveats}`);
@@ -172,14 +194,14 @@ function main(args: readonly string[]): number {
 
 const round = (value: number): number => Math.round(value * 1000) / 1000;
 
-/** Every PNG in the world's folder is a reference for the viewpoint of that name. */
+/** Every PNG in the world's folder is a reference for the viewpoint of that name. May be empty. */
 function readdirViews(world: string): readonly string[] {
-  const views = readdirSync(join(referencesDir, world))
+  const folder = join(referencesDir, world);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
     .filter((file) => file.endsWith('.png'))
     .map((file) => file.slice(0, -'.png'.length))
     .sort();
-  if (views.length === 0) throw new Error(`no reference PNG for "${world}"`);
-  return views;
 }
 
 process.exitCode = main(process.argv.slice(2));

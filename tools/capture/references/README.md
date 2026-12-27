@@ -9,6 +9,7 @@ They are for development only. The app must never load them, and nothing outside
 - `<world>.json`: sources, credits, caveats and limits.
 - `<world>/<viewpoint>.png`: a **measured** reference. It has the same camera, instant and exposure as the viewpoint of that name, so it can be compared pixel by pixel.
 - Other files in `<world>/`: **photographs** and NASA renders for comparing by eye.
+- `data` in `<world>.json`: **measured numbers**, for objects without a useful picture. Each entry has `what`, `value` with its unit, `source`, and `test`: the file that checks our object against it.
 
 ## Running it
 
@@ -37,4 +38,6 @@ npm run capture:compare -- moon --accept --reason "why it is worse"
 
 ## Adding a world
 
-Add `<world>.json` and its folder. Open each picture before trusting its title, record its source and credit, and say in `caveats` what it must not be used for, such as colour in an enhanced image.
+Every object needs this. [AGENTS.md](../../../AGENTS.md) says which evidence to prefer.
+
+Add `<world>.json`. Add its folder if there are pictures; without any, `data` alone is enough and `photographs` and `limits` stay empty. Open each picture before trusting its title, record its source and credit, and say in `caveats` what it must not be used for, such as colour in an enhanced image.
