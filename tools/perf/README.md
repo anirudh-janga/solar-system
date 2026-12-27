@@ -1,7 +1,7 @@
 # Performance tools
 
-- `npm run shader:cost`: static cost of every shader, checked against budgets. No GPU. Runs in CI.
-- `npm run shader:validate`: the same shaders, compiled by a real browser. Runs in CI.
+- `npm run shader:cost`: static cost of every shader, checked against budgets. No GPU. Run it before every pull request; CI does not.
+- `npm run shader:validate`: the same shaders, compiled by a real browser. Run it before every pull request; CI does not.
 - `npm run alloc`: JavaScript allocation in the frame loop. See [AGENTS.md](../../AGENTS.md).
 
 ## What `shader:cost` does
@@ -35,7 +35,7 @@ npm run shader:cost -- --accept                       # new shaders, or lower nu
 npm run shader:cost -- --accept --reason "Finer dust" # higher numbers
 ```
 
-The reason is added to `raises` in the file. In a pull request, CI compares the file with the target branch and fails if a number rose without a new entry.
+The reason is added to `raises` in the file. Before a pull request, `npm run shader:cost -- --base origin/main` compares the file with `main` and fails if a number rose without a new entry.
 
 `exceptions` lets one shader, or `stacked` for the whole world, pass a hash trigger. Write these by hand, with a reason, and remove them when they are no longer needed.
 

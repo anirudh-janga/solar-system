@@ -48,7 +48,7 @@ Every departure from physics has an entry in `src/core/enhancements.ts` with its
 - `npm run dev` for a dev server; `npm run preview` serves the production build.
 - `npm run build && npm run capture` renders canonical viewpoints headlessly (WebGPU on SwiftShader) into `captures/`.
 - `npm run shader:cost` prints what every shader costs and fails over a limit or a budget. It needs no GPU, takes seconds, and is part of `npm run check`.
-- `npm run shader:validate` gives those shaders to Chromium's WGSL compiler. Run `shader:cost` first.
+- `npm run shader:validate` gives those shaders to Chromium's WGSL compiler. Run `shader:cost` first. CI runs neither: run both yourself before opening a pull request (see Shader cost below).
 - `npm run alloc` measures allocation in the interactive frame loop over 600 frames (`npm run alloc -- world=mars`, `npm run alloc -- world=mercury`). CI does not run it: run it yourself before opening a pull request (see Testing frame allocation below).
 
 ## Libraries and layers
@@ -124,7 +124,20 @@ npm run alloc -- world=mercury
 
 ## Shader cost
 
-`npm run shader:cost` enforces these since 2026-12-26. [tools/perf/README.md](tools/perf/README.md) explains the numbers and how to change a budget.
+CI does not check pull requests for this. Run it on your own machine before opening every pull request, and again if the code changes after that:
+
+```bash
+git fetch origin main
+npm run shader:cost -- --base origin/main    # Seconds, no GPU
+npm run shader:validate                      # Needs Playwright's Chromium
+```
+
+- The first fails over a limit, over a budget, or if a budget rose since `main` without a recorded reason. `npm run check` runs it too, but without the comparison with `main`.
+- The second must end with `ok:` and the number of valid shaders.
+- Put both results in the Testing section of the pull request.
+- Agents: if a sandbox stops the browser, ask the person to run it, as for the allocation check. Never report a result you have not seen.
+
+`npm run shader:cost` enforces these limits since 2026-12-26. [tools/perf/README.md](tools/perf/README.md) explains the numbers and how to change a budget.
 
 | Measured per shader                           | Warns above | Fails above            |
 | --------------------------------------------- | ----------- | ---------------------- |
@@ -144,5 +157,5 @@ npm run alloc -- world=mercury
 - Does any export exist only for a test, or show how something is stored?
 - Would replacing the implementation change any file outside the module?
 - Does every new boundary have a test for bad input?
-- If a shader changed, did `npm run shader:cost` pass, and does the pull request explain every budget that rose?
+- Did `npm run shader:cost -- --base origin/main` and `npm run shader:validate` pass locally, and does the pull request explain every budget that rose?
 - If the frame code changed, did `npm run alloc` pass locally for all three worlds?

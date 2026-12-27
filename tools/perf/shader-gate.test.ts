@@ -257,13 +257,12 @@ describe('npm run shader:cost', () => {
     ]);
   });
 
-  it('is what package.json and CI run', () => {
+  it('is what npm run shader:cost and npm run check run', () => {
     const root = join(import.meta.dirname, '..', '..');
-    expect(readFileSync(join(root, 'package.json'), 'utf8')).toContain(
-      '"shader:cost": "node tools/perf/shader-cost.ts"',
-    );
-    expect(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')).toContain(
-      'npm run shader:cost',
-    );
+    const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts['shader:cost']).toBe('node tools/perf/shader-cost.ts');
+    expect(scripts['check']).toContain('npm run shader:cost');
   });
 });
