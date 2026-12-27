@@ -22,6 +22,7 @@
     "capture": "node tools/capture/run.ts",
     "capture:diff": "node tools/capture/diff.ts",
     "capture:accept": "node tools/capture/accept.ts",
+    "capture:compare": "node tools/capture/reference-run.ts",
     "alloc": "node tools/perf/alloc.ts",
     "shader:cost": "node tools/perf/shader-cost.ts",
     "shader:validate": "node tools/perf/shader-validate.ts"

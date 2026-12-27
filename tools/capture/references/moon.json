@@ -1,0 +1,31 @@
+{
+  "measured": {
+    "source": "This app at commit c6758a8 (62f0a14 for moon-albategnius), when it still drew the Moon from NASA data: the LRO WAC colour mosaic and LOLA/SLDEM2015 heights. Copied from baselines/.",
+    "credit": "NASA/GSFC/Arizona State University (LROC WAC), NASA/GSFC (LOLA), JAXA/SELENE (SLDEM2015)",
+    "caveats": "A render of measured data, not a photograph. Terrain finer than its map is missing, so a close view of the real Moon has more small craters than the reference. moon-limb and moon-south-pole are unlit.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "nasa-svs-2026-01-03.jpg",
+      "compareWith": "moon-full",
+      "source": "https://svs.gsfc.nasa.gov/5587/ frame 0059, 2026-01-03 10:00 UTC",
+      "credit": "NASA's Scientific Visualization Studio",
+      "caveats": "A render of LRO data with brightness and contrast for display. North is not straight up."
+    },
+    {
+      "file": "nasa-svs-2026-01-26.jpg",
+      "compareWith": "moon-quarter",
+      "source": "https://svs.gsfc.nasa.gov/5587/ frame 0606, 2026-01-26 05:00 UTC",
+      "credit": "NASA's Scientific Visualization Studio",
+      "caveats": "As above. The dark side is brightened."
+    },
+    {
+      "file": "apollo-as15-88-12002.jpg",
+      "compareWith": "moon-highlands-25km",
+      "source": "https://images.nasa.gov/details/as15-88-12002, Aristarchus and Vallis Schröteri, 1971",
+      "credit": "NASA/Johnson Space Center",
+      "caveats": "A photograph of another place and angle. Use it for the shape of craters, shadows and ground, never for position or colour."
+    }
+  ]
+}

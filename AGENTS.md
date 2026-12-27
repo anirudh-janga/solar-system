@@ -47,6 +47,7 @@ Every departure from physics has an entry in `src/core/enhancements.ts` with its
 - `npm run check` runs typecheck, lint, format check, tests, build, and the bundle-size budget.
 - `npm run dev` for a dev server; `npm run preview` serves the production build.
 - `npm run build && npm run capture` renders canonical viewpoints headlessly (WebGPU on SwiftShader) into `captures/`.
+- `npm run capture:compare -- moon` compares captures with pictures of the real Moon (see Comparing with the real body below). CI does not run it.
 - `npm run shader:cost` prints what every shader costs and fails over a limit or a budget. It needs no GPU, takes seconds, and is part of `npm run check`.
 - `npm run shader:validate` gives those shaders to Chromium's WGSL compiler. Run `shader:cost` first. CI runs neither: run both yourself before opening a pull request (see Shader cost below).
 - `npm run alloc` measures allocation in the interactive frame loop over 600 frames (`npm run alloc -- world=mars`, `npm run alloc -- world=mercury`). CI does not run it: run it yourself before opening a pull request (see Testing frame allocation below).
@@ -151,6 +152,24 @@ npm run shader:validate                      # Needs Playwright's Chromium
 - The hash limits are triggers for an investigation, not promises about speed. Only a device shows how fast a shader is.
 - A budget may rise only with a reason, which the tool records in the file. Repeat the reason in the pull request.
 
+## Comparing with the real body
+
+Run this on your own machine after every change to how a world looks, if `tools/capture/references/<world>.json` exists. CI does not run it.
+
+```bash
+npm run build
+npm run capture -- <viewpoint ids>     # The README lists them
+npm run capture:compare -- moon
+```
+
+- It fails when a view moves further from the real body than its recorded limit. Passing means "no worse than before", not "correct".
+- Open every sheet it writes to `captures/review/<world>/` and compare by eye too. Fix what got worse, and list the remaining differences in the pull request.
+- Raising a limit needs a reason. Never replace a reference picture to make the check pass.
+- The pictures are for development only. The app must never load them.
+- Agents: if a sandbox stops the browser, ask the person to run the captures, as for the allocation check.
+
+[tools/capture/references/README.md](tools/capture/references/README.md) explains the numbers.
+
 ## Before opening a pull request
 
 - Can a caller misuse the new API without a type error or an exception?
@@ -158,4 +177,5 @@ npm run shader:validate                      # Needs Playwright's Chromium
 - Would replacing the implementation change any file outside the module?
 - Does every new boundary have a test for bad input?
 - Did `npm run shader:cost -- --base origin/main` and `npm run shader:validate` pass locally, and does the pull request explain every budget that rose?
+- If a world looks different, did `npm run capture:compare` pass, and did you look at the sheets?
 - If the frame code changed, did `npm run alloc` pass locally for all three worlds?
