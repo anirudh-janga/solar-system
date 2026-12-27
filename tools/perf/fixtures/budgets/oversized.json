@@ -1,0 +1,42 @@
+{
+  "programs": {
+    "oversized": {
+      "vertex": {
+        "privateBytes": 144,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 9664,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "output pass": {
+      "vertex": {
+        "privateBytes": 160,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 48,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    }
+  },
+  "exceptions": [],
+  "raises": []
+}

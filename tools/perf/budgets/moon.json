@@ -1,0 +1,125 @@
+{
+  "programs": {
+    "moon": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 1792,
+        "functionBytes": 400,
+        "hashCalls": 588,
+        "textureCalls": 0,
+        "derivatives": 16,
+        "transcendental": 36
+      }
+    },
+    "stars": {
+      "vertex": {
+        "privateBytes": 80,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 64,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "earth-surface": {
+      "vertex": {
+        "privateBytes": 160,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 192,
+        "functionBytes": 80,
+        "hashCalls": 216,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      }
+    },
+    "earth-atmosphere": {
+      "vertex": {
+        "privateBytes": 224,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 96,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "labels": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      },
+      "fragment": {
+        "privateBytes": 112,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "output pass": {
+      "vertex": {
+        "privateBytes": 160,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 48,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    }
+  },
+  "exceptions": [
+    {
+      "program": "moon",
+      "allowed": 588,
+      "reason": "Temporary, 2026-12-26: the shader as it was when the gate began. The plan's estimate of 268 could not be reproduced from any commit."
+    },
+    {
+      "program": "stacked",
+      "allowed": 804,
+      "reason": "Temporary, 2026-12-26: the Moon (588) and Earth (216) counted as if both were shaded on one pixel. Depth testing usually prevents it."
+    }
+  ],
+  "raises": []
+}

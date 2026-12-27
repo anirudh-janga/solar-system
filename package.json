@@ -17,12 +17,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build && npm run size",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run shader:cost && npm run build && npm run size",
     "size": "node scripts/check-bundle-size.mjs",
     "capture": "node tools/capture/run.ts",
     "capture:diff": "node tools/capture/diff.ts",
     "capture:accept": "node tools/capture/accept.ts",
-    "alloc": "node tools/perf/alloc.ts"
+    "alloc": "node tools/perf/alloc.ts",
+    "shader:cost": "node tools/perf/shader-cost.ts",
+    "shader:validate": "node tools/perf/shader-validate.ts"
   },
   "dependencies": {
     "three": "0.184.0"

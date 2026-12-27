@@ -34,6 +34,29 @@ export default tseslint.config(
     },
   },
   {
+    // A body is not always at the scene's origin, so this is not its surface direction.
+    files: ['src/scenes/**/*.ts'],
+    // Temporary: written before the rule. Take each file out when it moves to the body frame.
+    // test/body-frame-boundary.test.ts keeps the uses in these files from growing.
+    ignores: [
+      'src/scenes/proceduralMars.ts',
+      'src/scenes/proceduralMercury.ts',
+      'src/scenes/proceduralMoon.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          "CallExpression[callee.name='normalize'][arguments.0.name='positionWorld']",
+          "CallExpression[callee.object.name='positionWorld'][callee.property.name='normalize']",
+        ].map((selector) => ({
+          selector,
+          message: 'The body may not be at the scene origin. Subtract its centre first.',
+        })),
+      ],
+    },
+  },
+  {
     // core/ holds every truth-critical pure function. It must stay renderer-free,
     // so it can be tested in Node and survive three.js upgrades untouched.
     files: ['src/core/**/*.ts'],

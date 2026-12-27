@@ -1,0 +1,168 @@
+{
+  "programs": {
+    "mars-surface": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 432,
+        "functionBytes": 400,
+        "hashCalls": 304,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 13
+      }
+    },
+    "mars-atmosphere": {
+      "vertex": {
+        "privateBytes": 224,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 96,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "stars": {
+      "vertex": {
+        "privateBytes": 80,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 64,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "Phobos": {
+      "vertex": {
+        "privateBytes": 192,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 352,
+        "functionBytes": 400,
+        "hashCalls": 40,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 18
+      }
+    },
+    "unnamed Mesh": {
+      "vertex": {
+        "privateBytes": 80,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 64,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    },
+    "Deimos": {
+      "vertex": {
+        "privateBytes": 192,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 352,
+        "functionBytes": 400,
+        "hashCalls": 40,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 18
+      }
+    },
+    "labels": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      },
+      "fragment": {
+        "privateBytes": 112,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "labels 2": {
+      "vertex": {
+        "privateBytes": 176,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 2
+      },
+      "fragment": {
+        "privateBytes": 96,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 0
+      }
+    },
+    "output pass": {
+      "vertex": {
+        "privateBytes": 160,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 0,
+        "derivatives": 0,
+        "transcendental": 0
+      },
+      "fragment": {
+        "privateBytes": 48,
+        "functionBytes": 0,
+        "hashCalls": 0,
+        "textureCalls": 1,
+        "derivatives": 0,
+        "transcendental": 1
+      }
+    }
+  },
+  "exceptions": [],
+  "raises": []
+}
