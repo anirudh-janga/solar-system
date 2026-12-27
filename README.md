@@ -10,7 +10,7 @@ Live site: <https://anirudh-janga.github.io/solar-system/>
 
 - **Zero static world assets.** Every body, atmosphere, starfield, and ephemeris is generated procedurally in TypeScript and WebGPU shaders — no static planetary textures, tile servers, or binary ephemeris tables.
 - **Grounded in planetary science.** Worlds (currently the Moon and Earth, Mars with Phobos and Deimos, and Mercury) use real physical radii, analytical ephemerides and rotations, Hapke photometry, calibrated palettes, and real IAU landmark coordinates — balancing realism with visual craft.
-- **Mobile-first WebGPU performance.** Engineered for smooth 60–120 fps on Apple Silicon iPhones and iPads (Safari WebGPU), with minimal draw calls, zero per-frame JavaScript allocations, and a small bundle that starts near-instantly.
+- **Desktop-first WebGPU performance.** Aimed first at an Apple M5 Max with a Studio Display at 5K, at 60 fps or more, with few draw calls, no per-frame JavaScript allocations, and a small bundle. Tuning for iPhone and iPad comes later.
 - **Testable, modular core.** Pure-TypeScript astronomy, geodesy, orbits, and photometry live in `src/core/` without Three.js dependencies, verified by unit tests, headless WebGPU captures, and frame-allocation checks.
 
 ## Running locally
