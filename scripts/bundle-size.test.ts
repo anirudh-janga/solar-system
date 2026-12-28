@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { analyzeBundle, brotliSize, BUDGET_BYTES } from './bundle-size.ts';
-import { resolveLegacyRedirectUrl } from './redirect-stub.ts';
+import { renderRedirectStubHtml, resolveLegacyRedirectUrl } from './redirect-stub.ts';
 
 describe('manifest-based bundle size check', () => {
   it('counts a shared static diamond chunk once per route and excludes lazy sibling worlds', () => {
@@ -168,5 +168,11 @@ describe('legacy redirect stub URL resolution', () => {
     expect(
       resolveLegacyRedirectUrl('https://host/sub/mercury/?world=old&labels=1#h', 'mercury'),
     ).toBe('https://host/sub/?world=mercury&labels=1#h');
+  });
+
+  it('links the SVG favicon relatively from one level below root', () => {
+    expect(renderRedirectStubHtml('moon')).toContain(
+      '<link rel="icon" type="image/svg+xml" href="../favicon.svg" />',
+    );
   });
 });
