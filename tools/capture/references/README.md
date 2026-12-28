@@ -2,7 +2,7 @@
 
 These pictures answer one question: did a change make a world look less like the real one? `baselines/` cannot answer it, because those are only our own earlier pictures.
 
-They are for development only. The app must never load them, and nothing outside `tools/capture/` may import them.
+These files are the single source of truth for real-world references. WebGPU scenes and shaders must never load or import them; the home landing page's reference-image dialog serves them via the Vite `reference-gallery` plugin.
 
 ## What is here
 

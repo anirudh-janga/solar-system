@@ -23,7 +23,7 @@ The aim: each part of the code can be understood, tested and rewritten through i
 The owner decided these on 2026-12-24. They are policy: change them only with the owner. Not all of the code follows them yet; the project plan (code PSS, in the agenda tools) says which story does what.
 
 1. **Highlight shoulder.** Display-linear values above 0.8 may be compressed. Below 0.8 the display stays exactly linear. `?exposure=physical` is linear throughout, with no shoulder, dither, glare or gain.
-2. **Textures generated at startup** are allowed for low-frequency fields and 1D profiles. The app downloads no image assets and no external data. Lazy JavaScript chunks may hold compact numeric inputs.
+2. **Textures generated at startup** are allowed for low-frequency fields and 1D profiles. WebGPU scenes and shaders download no image assets and no external data. Lazy JavaScript chunks may hold compact numeric inputs. The home landing page's reference-image dialog may display the saved reference pictures from `tools/capture/references/` (owner-approved exception, 2026-12-27).
 3. **Unresolved planets and stars** may have a brightness gain of their own, apart from the surface exposure.
 4. **Time may speed up** as the view zooms out. It returns to real time near a body.
 
@@ -182,10 +182,10 @@ npm run capture:compare -- <id>
 - It fails when a view moves further from the real body than its recorded limit. Passing means "no worse than before", not "correct".
 - Open every sheet it writes to `captures/review/<id>/` and compare by eye too. Fix what got worse, and list the remaining differences in the pull request, however small.
 - Raising a limit needs a reason. Never replace a reference with a worse one to make the check pass.
-- The pictures are for development only. The app must never load them.
+- WebGPU scenes and shaders must never load reference pictures. The home landing page's reference dialog exposes them from `tools/capture/references/` as a single source of truth.
 - Agents: if a sandbox stops the browser, ask the person to run the captures, as for the allocation check.
 
-Only the Moon has references so far (2026-12-26). Whoever next changes how another object looks adds its references first. [tools/capture/references/README.md](tools/capture/references/README.md) explains the files and the numbers.
+The currently implemented bodies (Moon, Earth, Mars, Phobos, Deimos and Mercury) have references (2026-12-27). Whoever adds a new body adds its references first. [tools/capture/references/README.md](tools/capture/references/README.md) explains the files and the numbers.
 
 ## Before opening a pull request
 

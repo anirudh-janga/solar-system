@@ -1,0 +1,34 @@
+{
+  "measured": {
+    "source": "No pixel-matched measured render yet. Compared by eye against MESSENGER MDIS photographs.",
+    "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+    "caveats": "No measured PNGs yet; limits are empty until a matched measured map render is added.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "jpl-pia15162-messenger.jpg",
+      "title": "Mercury global mosaic 0°N, 180°E (MESSENGER MDIS)",
+      "compareWith": "mercury-page",
+      "source": "https://images.nasa.gov/details/PIA15162, MESSENGER MDIS, 2011-12-01",
+      "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+      "caveats": "Monochrome global mosaic compiled from orbital MDIS frames. Use for global crater density, smooth plains vs heavily cratered terrain and basin distribution; monochrome only."
+    },
+    {
+      "file": "jpl-pia11245-messenger.jpg",
+      "title": "Mercury flyby with bright crater rays (MESSENGER MDIS)",
+      "compareWith": "mercury-app",
+      "source": "https://images.nasa.gov/details/PIA11245, MESSENGER second flyby, 2008-10-06",
+      "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+      "caveats": "Monochrome wide-angle approach view. Use for phase shading, terminator crater relief and long bright ejecta ray systems (e.g. Kuiper/Hokusai-like rays)."
+    },
+    {
+      "file": "jpl-pia11364-messenger.jpg",
+      "title": "Mercury true colour vs enhanced colour comparison (MESSENGER)",
+      "compareWith": "mercury-page",
+      "source": "https://images.nasa.gov/details/PIA11364, MESSENGER second flyby, 2008-10-06",
+      "credit": "NASA/Johns Hopkins University Applied Physics Laboratory/Arizona State University/Carnegie Institution of Washington",
+      "caveats": "Four-panel comparison: monochrome (top left), approximate human-eye colour (top right) and enhanced-colour composites (bottom). Use only the top-right panel when judging Mercury's subtle brownish-grey hue."
+    }
+  ]
+}

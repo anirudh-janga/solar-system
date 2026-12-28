@@ -103,13 +103,44 @@ async function verifyInteractiveShell(
   baseUrl: string,
   worldIds: readonly string[],
 ): Promise<void> {
-  const routes = [
-    { label: 'default', url: `${baseUrl}?software` },
-    ...worldIds.map((id) => ({
-      label: `world=${id}`,
-      url: `${baseUrl}?world=${encodeURIComponent(id)}&software`,
-    })),
-  ];
+  // Verify the root landing page renders all implemented objects and its reference dialog works.
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    try {
+      const page = await context.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      await page.goto(baseUrl);
+      await page.waitForFunction(() => document.documentElement.dataset['ready'] === 'true', null, {
+        timeout: READY_TIMEOUT_MS,
+      });
+      const cards = await page.locator('.object-card').count();
+      if (cards < 6) {
+        throw new Error(`home page: expected at least 6 object cards, got ${cards}`);
+      }
+      await page.locator('[data-references-for="moon"]').click();
+      await page.waitForSelector('#reference-dialog[open]');
+      const refImages = await page.locator('#reference-dialog .ref-item img').count();
+      if (refImages < 1) {
+        throw new Error('home page: reference dialog opened with 0 images for moon');
+      }
+      await page.locator('#reference-dialog .ref-close').click();
+      if (errors.length > 0) {
+        throw new Error(`home page: page errors: ${errors.join(' | ')}`);
+      }
+      console.log(`verified home landing page: ${cards} objects, ${refImages} moon references`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  const routes = worldIds.map((id) => ({
+    label: `world=${id}`,
+    url: `${baseUrl}?world=${encodeURIComponent(id)}&software`,
+  }));
 
   for (const route of routes) {
     const context = await browser.newContext({

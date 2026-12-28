@@ -42,7 +42,7 @@ import {
   type HostInjection,
   type ReadinessState,
 } from './worlds/host';
-import { DEFAULT_WORLD_ID, getWorld, hasWorld, loadWorldStage } from './worlds/registry';
+import { getWorld, hasWorld, loadWorldStage } from './worlds/registry';
 import { createCamera, type Stage, type StageContext } from './worlds/stage';
 
 /**
@@ -222,16 +222,19 @@ export async function startShell(host: HostInjection = {}): Promise<void> {
       activeTitle = worldEntry.title;
       activeAriaLabel = worldEntry.ariaLabel ?? worldEntry.title;
     }
+  } else if (shellParams.world === null) {
+    const { mountHomePage } = await import('./ui/home');
+    mountHomePage();
+    return;
   } else {
     const requestedWorld = shellParams.world;
-    if (requestedWorld !== null && !hasWorld(requestedWorld)) {
+    if (!hasWorld(requestedWorld)) {
       showRouteError(`unknown world: ${requestedWorld}`, report, requestedWorld, null);
       return;
     }
-    const worldId = requestedWorld ?? DEFAULT_WORLD_ID;
-    const worldEntry = getWorld(worldId);
+    const worldEntry = getWorld(requestedWorld);
     if (worldEntry === undefined) {
-      showRouteError(`unknown world: ${worldId}`, report, worldId, null);
+      showRouteError(`unknown world: ${requestedWorld}`, report, requestedWorld, null);
       return;
     }
     activeWorldId = worldEntry.id;
@@ -243,9 +246,9 @@ export async function startShell(host: HostInjection = {}): Promise<void> {
     );
     if (viewpoint === undefined) {
       showRouteError(
-        `unknown default viewpoint "${worldEntry.defaultViewpointId}" for world "${worldId}"`,
+        `unknown default viewpoint "${worldEntry.defaultViewpointId}" for world "${requestedWorld}"`,
         report,
-        worldId,
+        requestedWorld,
         worldEntry.defaultViewpointId,
       );
       return;
