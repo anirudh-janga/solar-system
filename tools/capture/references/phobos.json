@@ -1,0 +1,26 @@
+{
+  "measured": {
+    "source": "No pixel-matched measured render yet. Compared by eye against MRO HiRISE photographs.",
+    "credit": "NASA/JPL-Caltech/University of Arizona",
+    "caveats": "No measured PNGs yet; limits are empty until a matched measured shape render is added.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "jpl-pia10368-hirise.jpg",
+      "title": "Phobos from 6,800 km (MRO HiRISE)",
+      "compareWith": "mars-phobos",
+      "source": "https://images.nasa.gov/details/PIA10368, Mars Reconnaissance Orbiter HiRISE, 2008-03-23",
+      "credit": "NASA/JPL-Caltech/University of Arizona",
+      "caveats": "Enhanced-colour HiRISE composite (infrared, red, blue-green). Use for triaxial silhouette, Stickney crater and groove patterns; never use for true-colour albedo or saturation."
+    },
+    {
+      "file": "jpl-pia10369-hirise.jpg",
+      "title": "Phobos from 5,800 km (MRO HiRISE)",
+      "compareWith": "mars-phobos",
+      "source": "https://images.nasa.gov/details/PIA10369, Mars Reconnaissance Orbiter HiRISE, 2008-03-23",
+      "credit": "NASA/JPL-Caltech/University of Arizona",
+      "caveats": "Enhanced-colour HiRISE composite taken 10 minutes after PIA10368 at closer range. Use for crater relief, shadows along the terminator and Stickney rim texture; not for true colour."
+    }
+  ]
+}

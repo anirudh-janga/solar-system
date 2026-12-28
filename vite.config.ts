@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { LEGACY_REDIRECT_WORLDS, renderRedirectStubHtml } from './scripts/redirect-stub.ts';
+import { loadReferenceGallery } from './scripts/reference-gallery.ts';
 
 function buildId(): string {
   try {
@@ -60,10 +63,64 @@ function legacyRedirectStubs(): Plugin {
   };
 }
 
+const VIRTUAL_GALLERY_ID = 'virtual:reference-gallery';
+const RESOLVED_VIRTUAL_GALLERY_ID = `\0${VIRTUAL_GALLERY_ID}`;
+
+/**
+ * Exposes tools/capture/references/ as the single source of truth for the landing page's
+ * reference image dialog: serves images in dev, emits them in build, and provides typed metadata
+ * through `virtual:reference-gallery`.
+ */
+function referenceGalleryPlugin(): Plugin {
+  const referencesDir = join(import.meta.dirname, 'tools', 'capture', 'references');
+  return {
+    name: 'reference-gallery',
+    resolveId(id) {
+      if (id === VIRTUAL_GALLERY_ID) return RESOLVED_VIRTUAL_GALLERY_ID;
+      return null;
+    },
+    load(id) {
+      if (id !== RESOLVED_VIRTUAL_GALLERY_ID) return null;
+      const { byBody } = loadReferenceGallery(referencesDir);
+      return `export const REFERENCE_GALLERY = Object.freeze(${JSON.stringify(byBody)});\n`;
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const pathname = (req.url ?? '').split('?')[0] ?? '';
+        if (!pathname.startsWith('/references/')) {
+          next();
+          return;
+        }
+        const relPath = pathname.slice(1);
+        const { assets } = loadReferenceGallery(referencesDir);
+        const asset = assets.find((a) => a.urlPath === relPath);
+        if (asset === undefined) {
+          next();
+          return;
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', asset.contentType);
+        res.setHeader('Cache-Control', 'no-cache');
+        res.end(readFileSync(asset.filePath));
+      });
+    },
+    generateBundle() {
+      const { assets } = loadReferenceGallery(referencesDir);
+      for (const asset of assets) {
+        this.emitFile({
+          type: 'asset',
+          fileName: asset.urlPath,
+          source: readFileSync(asset.filePath),
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Relative asset paths, so the build works at any sub-path (GitHub Pages serves /solar-system/).
   base: './',
-  plugins: [legacyRedirectStubs()],
+  plugins: [legacyRedirectStubs(), referenceGalleryPlugin()],
   define: {
     // Shown in ?debug and on error reports, so a screenshot says which build it came from.
     __BUILD_ID__: JSON.stringify(buildId()),

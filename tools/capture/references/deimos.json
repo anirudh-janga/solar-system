@@ -1,0 +1,18 @@
+{
+  "measured": {
+    "source": "No pixel-matched measured render yet. Compared by eye against MRO HiRISE photographs.",
+    "credit": "NASA/JPL-Caltech/University of Arizona",
+    "caveats": "No measured PNGs yet; limits are empty until a matched measured shape render is added.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "jpl-pia11826-hirise.jpg",
+      "title": "Deimos in high resolution (MRO HiRISE)",
+      "compareWith": "mars-deimos",
+      "source": "https://images.nasa.gov/details/PIA11826, Mars Reconnaissance Orbiter HiRISE, 2009-02-21",
+      "credit": "NASA/JPL-Caltech/University of Arizona",
+      "caveats": "Pair of enhanced-colour HiRISE observations with a 2 km scale bar. Use for smooth regolith blanket, subdued crater rims and overall irregular silhouette; not for true colour."
+    }
+  ]
+}

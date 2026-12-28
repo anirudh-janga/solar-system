@@ -1,0 +1,34 @@
+{
+  "measured": {
+    "source": "No pixel-matched measured render yet. Compared by eye against Viking and Mars Global Surveyor photographs.",
+    "credit": "NASA/JPL",
+    "caveats": "No measured PNGs yet; limits are empty until a matched measured map render is added.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "jpl-pia00407-viking.jpg",
+      "title": "Viking Orbiter global colour mosaic (Valles Marineris)",
+      "compareWith": "mars-app",
+      "source": "https://images.nasa.gov/details/PIA00407, Viking Orbiter, 1998-06-08",
+      "credit": "NASA/JPL/USGS",
+      "caveats": "Mosaic of Viking Orbiter images with contrast stretched for display. Use for global albedo markings, Valles Marineris, Tharsis volcanoes and north polar cap proportions; not for linear photometry."
+    },
+    {
+      "file": "jpl-pia02653-mgs.jpg",
+      "title": "Mars Global Surveyor daily global image",
+      "compareWith": "mars-from-earth",
+      "source": "https://images.nasa.gov/details/PIA02653, Mars Global Surveyor MOC, 1999-04",
+      "credit": "NASA/JPL/MSSS",
+      "caveats": "Composite of MOC wide-angle strips showing seasonal water-ice clouds over Tharsis and Olympus Mons. Background is dark grey rather than true black; use for cloud distribution and regional contrast."
+    },
+    {
+      "file": "jpl-pia04304-viking.jpg",
+      "title": "Valles Marineris hemisphere with phase shading",
+      "compareWith": "mars-phase-40",
+      "source": "https://images.nasa.gov/details/PIA04304, Viking Orbiter",
+      "credit": "NASA/USGS",
+      "caveats": "Processed mosaic with enhanced contrast. Use for Valles Marineris canyon geometry, dark albedo regions and limb shading."
+    }
+  ]
+}

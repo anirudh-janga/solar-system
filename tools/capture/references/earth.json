@@ -1,0 +1,26 @@
+{
+  "measured": {
+    "source": "No pixel-matched measured render yet. Compared by eye against Apollo photographs.",
+    "credit": "NASA",
+    "caveats": "No measured PNGs yet; limits are empty until a matched measured map render is added.",
+    "limits": {}
+  },
+  "photographs": [
+    {
+      "file": "apollo-as17-148-22727.jpg",
+      "title": "Apollo 17 Blue Marble (full disc)",
+      "compareWith": "moon-earth",
+      "source": "https://images.nasa.gov/details/as17-148-22727, Apollo 17, 1972-12-07",
+      "credit": "NASA/Johnson Space Center",
+      "caveats": "70mm Hasselblad film photograph rotated north-up. Film colour balance and exposure differ from linear sRGB; use for global cloud patterns, ocean-land contrast and limb glow."
+    },
+    {
+      "file": "apollo-as08-14-2383.jpg",
+      "title": "Apollo 8 Earthrise from lunar orbit",
+      "compareWith": "moon-earthrise",
+      "source": "https://images.nasa.gov/details/as08-14-2383, Apollo 8, 1968-12-24",
+      "credit": "NASA/Johnson Space Center",
+      "caveats": "Photograph from lunar orbit at a different epoch and phase. Use for Earth's relative brightness against the lunar horizon, limb colour and phase shading."
+    }
+  ]
+}
