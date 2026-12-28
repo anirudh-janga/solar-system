@@ -6,3 +6,4 @@ public/terrain/
 .cache/
 screenshots/
 .claude/worktrees/
+.DS_Store
