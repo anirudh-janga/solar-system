@@ -29,7 +29,7 @@ export function renderRedirectStubHtml(worldId: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Redirecting…</title>
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
     <style>html,body{margin:0;background:#000;}</style>
     <script>
       (function () {
