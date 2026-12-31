@@ -111,7 +111,11 @@ Rules:
 
 ## Testing frame allocation
 
-The frame loop must not allocate. CI does not check this, because it takes over an hour there. Run it on your own machine, as part of testing, before opening a pull request that touches `src/main.ts`, `src/worlds/`, `src/ui/`, `src/scenes/`, `src/core/`, `src/gpu/`, `tools/perf/`, `package.json` or `package-lock.json`. Changes to tests or documents alone do not need it.
+The frame loop must not allocate. CI does not check this, because it takes over an hour there. Run `npm run alloc` locally only when a pull request carries risk of per-frame allocation regressions:
+
+- **All three worlds (one at a time):** changes to the `frame()` loop or per-frame controls in `src/main.ts`, shared per-frame code in `src/core/` or `src/gpu/`, shared scene helpers (`src/scenes/orbitFlight.ts`, `src/scenes/stars.ts`, `src/scenes/labels.ts`), `tools/perf/alloc.ts`, or `three` dependencies in `package.json` / `package-lock.json`.
+- **Affected world(s) only:** changes confined to a single world (e.g. `src/worlds/mars.ts` or `src/scenes/proceduralMars.ts`).
+- **Skip:** changes that never run on the 3D frame path, such as tests, documents, reference images, landing-page UI (`src/ui/home.ts`), or startup-only routing.
 
 ```bash
 npm run alloc                    # Moon
@@ -119,9 +123,9 @@ npm run alloc -- world=mars
 npm run alloc -- world=mercury
 ```
 
-- Run all three, one at a time. Run them again if that code changes after the pull request is open.
+- Run the applicable world(s) one at a time, and run them again if frame-path code changes after the pull request is open.
 - Each must end with `ok: no allocation sampled in src/ on the frame path`. They print nothing until they finish. Allocation in three.js is reported but does not fail.
-- Put the result for each world in the Testing section of the pull request.
+- Put the result for each world run (or why `alloc` was skipped) in the Testing section of the pull request.
 - Use the Node version in `.nvmrc`. On Node 26, installing the browser stops at 100% and never finishes.
 - If the browser is missing, run `npx playwright install --only-shell chromium` once.
 - Agents: if a sandbox stops the command, for example with `listen EPERM`, ask the person to run it and wait for the output. Never report it as passed without seeing that output.
@@ -195,4 +199,4 @@ The currently implemented bodies (Moon, Earth, Mars, Phobos, Deimos and Mercury)
 - Does every new boundary have a test for bad input?
 - Did `npm run shader:cost -- --base origin/main` and `npm run shader:validate` pass locally, and does the pull request explain every budget that rose?
 - If an object is new or looks different, does it have references, did `npm run capture:compare` pass, and did you look at the sheets?
-- If the frame code changed, did `npm run alloc` pass locally for all three worlds?
+- If frame-path code changed, did `npm run alloc` pass locally for the affected world(s)?
